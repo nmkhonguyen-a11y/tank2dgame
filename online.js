@@ -27,6 +27,7 @@
     pve: { ico: '🌍', name: 'Sinh tồn PvE (co-op)', desc: 'Cùng bản đồ lớn với NPC và shape như offline: lên cấp, tiến hóa, nhận gems (lưu tiến trình thật). NPC đánh trả khi bạn bắn. Chết mất 75% cấp như offline, rồi vào lại được.' },
     team: { ico: '🛡️', name: 'Chiến đấu theo Team', desc: '2–10 đội, mỗi đội một căn cứ có vùng an toàn. Phá cờ đội địch để sáp nhập đội đó vào đội bạn. Bot lấp chỗ trống như offline. Đủ số hạ gục là thắng.' },
     koth: { ico: '👑', name: 'Vua đồi (MỚI)', desc: 'Một vùng tròn ở giữa bản đồ. Đội nào đứng MỘT MÌNH trong vùng thì ghi 1 điểm/giây (có người đội khác bước vào là tranh chấp, không ai được điểm). Đủ điểm trước là thắng.' },
+    god: { ico: '🔱', name: 'THE GOD (co-op)', desc: 'Mọi người có chỉ số 10, cùng nhau đối đầu 9 xe tăng mạnh nhất. Chơi một mình hoặc tối đa 10 người.' },
     br: { ico: '💀', name: 'Sinh tồn thu hẹp (MỚI)', desc: 'Mỗi người một đội, chỉ có MỘT mạng. Vòng bo thu nhỏ dần, ở ngoài vòng sẽ mất máu. Người cuối cùng sống sót thắng.' }
   };
 
@@ -241,6 +242,7 @@
 
   function beginMatch(m) {
     hideOL(); ready = false; ON = true; buildKeys();
+    window.TWE_ROOM_THEME = cfgM.theme || '';
     const old = mkBot; mkBot = function () { };
     try {
       if (MODE === 'team' || MODE === 'koth') { T4N = cfgM.teams; T4LV = cfgM.lv; begin('team') }
@@ -248,6 +250,12 @@
       else begin('pve');
     } finally { mkBot = old }
     enemies = []; proj = []; traps = []; minions = []; fx = []; shapes = []; clearMaps();
+    if (OBS.__theme && (MODE === 'team' || MODE === 'koth')) { // dọn vật cản khỏi căn cứ và vùng Vua đồi
+      const th = OBS.__theme, spots = TEAMS.map(t => ZN[t]);
+      if (MODE === 'koth') spots.push({ x: C0(), y: C0(), r: HILL_R });
+      OBS = OBS.filter(q => !spots.some(z => Math.hypot(z.x - Math.max(q[0], Math.min(q[2], z.x)), z.y - Math.max(q[1], Math.min(q[3], z.y))) < z.r + 40));
+      OBS.__theme = th; NAV = null;
+    }
     player.team = myTeam;
     if (MODE !== 'pve') {
       player.pvp = true; player.setT(myTank());
@@ -259,6 +267,7 @@
       HUDS.forEach(i => { const e = $(i); e && e.classList.add('hidden') });
     } else { const t = $('tbtns'); t && t.classList.add('hidden') }
     if (MODE === 'koth') FLAGS = {};
+    if (cfgM.god) godSetup(AUTH);
     if (MODE === 'team' || MODE === 'koth') TEAMS.forEach(t => { tscore[t] = scoreT[t] || 0 });
     frame = 0; lastAtk = null;
     m.players.forEach(p => { if (p.id !== myId && p.alive !== false) twGhost(p) });
@@ -345,7 +354,7 @@
       const coop = MODE === 'pve' && !grp.n; // đồng đội trong PvE: chỉ để nhìn, không gây sát thương/hiệu ứng
       (grp.p || []).forEach(q => {
         const p = { own: g, x: q.x, y: q.y, vx: q.vx, vy: q.vy, hp: q.h, dmg: coop ? 0 : q.d, r: q.r, col: q.c, spc: coop ? null : (q.s || null), life: q.l, dead: false, _ns: true };
-        if (!coop && (q.k === 'e' || q.k === 'a')) { p.nk = q.k; p.d0 = 0; p.fg = 0 }
+        if (!coop && 'eajosw'.includes(q.k || '-')) { p.nk = q.k; p.d0 = 0; p.fg = 0 }
         if (q.o) p.orb = { cx: q.o[0], cy: q.o[1], ang: q.o[2], rad: q.o[3], g: q.o[4], w: q.o[5] };
         if (q.sp) p.spin = q.sp;
         if (q.bm) { p.vx = p.vy = 0; p.bm = { sc: q.bm[0], ox: q.bm[1], oy: q.bm[2], a: q.bm[3], sd: q.bm[4], s: 0, ph: 0, ds: q.bm[5], rv: q.bm[6], own: g, hs: {} } }
@@ -489,6 +498,7 @@
   const _pvpTick = pvpTick; pvpTick = function () { if (!ON) return _pvpTick(); if (ready) netTick() };
   const _hud = hud; hud = function () { _hud(); if (ON && ready) onlineHud() };
   const _exitGame = exitGame; exitGame = function () { if (!ON) return _exitGame(); if (!confirm('Rời trận online?')) return; if (MODE === 'pve') { try { save() } catch (e) { } } leave(true) };
+  const _onlineOnly = begin; begin = function () { if (ON) return _onlineOnly.apply(this, arguments) }; // không bao giờ chạy trận offline
   toMenu = function () { // nút "VỀ HANGAR" sau khi chết (PvE) -> về phòng chờ, vào lại được
     if (!ON) return _toMenu();
     cleanup(); const r = _toMenu(); view = 'room'; if (room) show(); return r;
@@ -708,7 +718,7 @@
     if (view === 'room' && room) return renderRoom();
     // Trang chủ online
     const homeL = '<h1 style="font-size:clamp(24px,5vw,42px)">🌐 CHƠI ONLINE</h1>' +
-      '<div class="mu" style="max-width:600px">Cùng chế độ như offline và 2 chế độ mới. Tạo phòng rồi gửi mã cho bạn bè, hoặc nhập mã để vào.</div>' +
+      '<div class="mu" style="max-width:600px">Tạo phòng rồi gửi mã cho bạn bè, hoặc nhập mã để vào.</div>' +
       (status ? '<div class="pn" style="color:#fcd34d">' + esc(status) + '</div>' : '') +
       '<div class="pn" style="display:flex;flex-direction:column;gap:8px"><div class="row"><span>Tên hiển thị' + (window.TWE_ACCOUNT && TWE_ACCOUNT.user ? ' <span class="mu" style="font-size:11px">(tài khoản #' + TWE_ACCOUNT.user.id + ')</span>' : '') + '</span><input id="olName" maxlength="16" value="' + esc(p.name) + '" ' + (window.TWE_ACCOUNT && TWE_ACCOUNT.user ? 'readonly' : '') + ' onchange="TWE_ONLINE.setName(this.value)" style="width:180px"></div>' +
       '<div class="row"><span>Kiểu kết nối</span><select onchange="TWE_ONLINE.setMode(this.value)"><option value="p2p"' + (curMode() === 'p2p' ? ' selected' : '') + '>Không cần máy chủ (P2P)</option><option value="ws"' + (curMode() === 'ws' ? ' selected' : '') + '>Máy chủ riêng (WebSocket)</option></select></div>' +
@@ -724,7 +734,7 @@
   }
 
   function renderRoom() {
-    const el = $('ol'), r = room, isHost = r.host === myId, me = r.players.find(p => p.id === myId) || {}, md = r.cfg.mode, teamMode = md === 'team' || md === 'koth';
+    const el = $('ol'), r = room, isHost = r.host === myId, me = r.players.find(p => p.id === myId) || {}, md = r.cfg.mode, teamMode = md === 'team' || md === 'koth', um = r.cfg.god ? 'god' : md;
     const keys = teamMode ? TEAMALL.slice(0, r.cfg.teams) : [];
     const pl = p => '<div class="olp"' + (p.id === myId ? ' style="border-color:#fcd34d"' : '') + '><span style="flex:1">' + (p.id === r.host ? '👑 ' : '') + (p.adm ? '🛠️ ' : '') + esc(p.name) + (p.aid ? ' <span class="mu" style="font-size:10px">#' + p.aid + '</span>' : '') + '<br><span class="mu" style="font-size:11px">' + esc(md === 'pve' ? 'xe theo tiến trình' : tkName(p.tk)) + '</span></span>' + (p.id === r.host ? '' : (p.ready ? '<b style="color:#22c55e">SẴN SÀNG</b>' : '<span class="mu">chờ</span>')) + (isHost && p.id !== myId ? '<button class="red" style="padding:2px 7px" onclick="TWE_ONLINE.kick(\'' + p.id + '\')">✕</button>' : '') + '</div>';
     const cap = teamMode ? Math.ceil(r.cfg.max / r.cfg.teams) : r.cfg.max;
@@ -735,7 +745,7 @@
     const rg = (a, b, f) => { const o = []; for (let i = a; i <= b; i++) o.push([i, f ? f(i) : i]); return o };
     const row = (l, h) => '<div class="row"><span>' + l + '</span>' + h + '</div>';
     const timeOpts = md === 'pve' ? [[0, 'Không giới hạn'], [600, '10 phút'], [1800, '30 phút'], [3600, '1 giờ'], [7200, '2 giờ']] : [[180, '3 phút'], [300, '5 phút'], [600, '10 phút'], [900, '15 phút'], [1200, '20 phút'], [1800, '30 phút']];
-    let cfgRows = row('Chế độ', isHost ? '<select onchange="TWE_ONLINE.cfg(\'mode\',this.value)">' + Object.keys(MODES).map(k => '<option value="' + k + '"' + (k === md ? ' selected' : '') + '>' + MODES[k].ico + ' ' + MODES[k].name + '</option>').join('') + '</select>' : '<b>' + modeLabel(md) + '</b>');
+    let cfgRows = row('Chế độ', isHost ? '<select onchange="TWE_ONLINE.cfg(\'mode\',this.value)">' + Object.keys(MODES).map(k => '<option value="' + k + '"' + (k === um ? ' selected' : '') + '>' + MODES[k].ico + ' ' + MODES[k].name + '</option>').join('') + '</select>' : '<b>' + modeLabel(um) + '</b>');
     if (teamMode) cfgRows += row('Số đội', sel('teams', rg(2, 10), r.cfg.teams));
     if (md !== 'pve') cfgRows += row('Chỉ số mọi xe', sel('lv', rg(1, 11), r.cfg.lv));
     if (md === 'team') cfgRows += row('Hạ gục để thắng', sel('kills', [10, 25, 50, 100, 200, 400, 600].map(v => [v, v]), r.cfg.kills));
@@ -744,9 +754,9 @@
     cfgRows += row('Thời gian trận', sel('time', timeOpts, r.cfg.time)) + row('Số người tối đa', sel('max', rg(md === 'pve' ? 1 : 2, 10), r.cfg.max)) + row('Công khai', sel('pub', [[1, 'Có'], [0, 'Chỉ bằng mã']], r.cfg.pub ? 1 : 0));
     if (md !== 'pve') cfgRows += row('Cân bằng (cấm xe ADMIN/Mythic/SS+/cụm xoay, tắt drone)', sel('fair', [[1, 'Bật'], [0, 'Tắt']], r.cfg.fair ? 1 : 0));
     const playing = r.state === 'playing' || r.state === 'countdown';
-    el.innerHTML = '<div class="mu">PHÒNG · ' + modeLabel(md) + '</div><h1 style="font-size:clamp(34px,8vw,64px);letter-spacing:6px">' + r.code + '</h1>' +
+    el.innerHTML = '<div class="mu">PHÒNG · ' + modeLabel(um) + '</div><h1 style="font-size:clamp(34px,8vw,64px);letter-spacing:6px">' + r.code + '</h1>' +
       '<button style="background:#334155" onclick="TWE_ONLINE.copy()">📋 Sao chép mã mời</button>' +
-      '<div class="mu" style="max-width:640px;font-size:12px">' + MODES[md].desc + '</div>' +
+      '<div class="mu" style="max-width:640px;font-size:12px">' + MODES[um].desc + '</div>' +
       (status ? '<div class="pn" style="color:#fcd34d">' + esc(status) + '</div>' : '') +
       '<div class="pn" style="display:flex;gap:14px;flex-wrap:wrap">' + (teamMode ? keys.map(col).join('') : '<div class="olt"><div class="olH">Người chơi (' + r.players.length + '/' + r.cfg.max + ')</div>' + r.players.map(pl).join('') + '</div>') + '</div>' +
       '<div class="pn">' + row('Xe của bạn', tankSel('olTk')) + cfgRows + '</div>' +
@@ -813,7 +823,8 @@
       const cfg = { mode: MODES[mode] ? mode : 'team' };
       try {
         if (curMode() === 'p2p') { await p2pStartHost(); cfg.pub = false } else await connect();
-        send({ t: 'create', name: prefs().name, tk: (cfg.mode === 'pve' ? (S[D.type] ? D.type : 'basic') : myTankFor()), cfg });
+        if (window.TWE_THEME) cfg.theme = TWE_THEME();
+        send({ t: 'create', name: prefs().name, tk: (cfg.mode === 'pve' || cfg.mode === 'god' ? (S[D.type] ? D.type : 'basic') : myTankFor()), cfg });
       } catch (e) { failMsg(e) }
     },
     async join(c) {

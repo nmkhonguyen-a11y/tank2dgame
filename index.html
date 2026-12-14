@@ -50,8 +50,6 @@ h1{margin:0;font-size:clamp(26px,6vw,52px);background:linear-gradient(90deg,#22d
  <div id="saveInfo" class="pn" style="color:#fcd34d"></div>
  <div class="pn" style="display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap;justify-content:center"><div><canvas width="90" height="70" data-k="basic"></canvas><div class="mu">Nòng chữ nhật<br>= đạn thường</div></div><div><canvas width="90" height="70" data-k="trapper"></canvas><div class="mu">Nòng hình thang<br>= đạn tam giác</div></div><div><canvas width="90" height="70" data-k="skirmisher"></canvas><div class="mu">Kết hợp</div></div></div>
  <div class="mu" style="max-width:560px;font-size:12px">Đạn tam giác: đứng yên, chặn đạn, gây sát thương khi chạm, <b>nổ sau 10 giây</b>. Đổi súng mới = mất hết kĩ năng súng cũ. <b>Giao diện:</b> thanh máu nằm dưới xe, thanh EXP ở giữa đầu màn hình, nút U/E bên trái và G bên phải (bấm chuột hoặc phím). <b>Phím E:</b> bật/tắt bảng tiến hóa (tiến hóa chờ sẵn, không tự bật). <b>Tiến hóa cao:</b> cấp 250 SS · 350 SSS · 500 SSSS · 750 và 1000 SSSSS. <b>Buckshot:</b> loại nòng mới, bắn chùm đạn tầm ngắn, sát thương lớn, lực giật mạnh như nòng tam giác. Mỗi xe buckshot có thông số riêng (giật, số viên, tầm, độ tỏa, sát thương); bấm <b>B</b> để tinh chỉnh thêm cho xe của bạn. <b>Lực giật:</b> mỗi nòng đẩy xe lùi ngược hướng bắn với lực khác nhau, mạnh nhất là nòng tam giác khổng lồ; bấm <b>C</b> quay nòng 180° để đạn bắn về sau đẩy xe lao nhanh về phía con trỏ. <b>Phím 1-9</b> nâng chỉ số: 1 sát thương, 2 độ cứng đạn, 3 tốc độ đạn, 4 tốc độ bắn, 5 máu, 6 hồi máu, 7 tốc độ chạy, 8 sát thương đâm, 9 tầm bắn. <b>Đạn có máu</b>: 2 đạn đối địch chạm nhau, đạn máu cao hơn phá đạn kia (đạn nặng mạnh nhất). Nòng sọc <b>máy</b> bắn liên tục nhưng đạn bay chậm. Chế độ <b>Mô phỏng</b>: bạn là khung hình quan sát, 2 đội bot (mọi xe xuất hiện đều nhau) đánh nhau liên tục. Chế độ <b>Theo dõi PvE</b>: camera tự bám NPC cấp cao nhất. Bản đồ có <b>tường</b> chặn xe, đạn, laser và khối tam giác; NPC có 🔥 đang bật tự bắn (F). <b>Chiến đấu theo Team:</b> chọn 2-10 đội và mức chỉ số, mỗi đội có vùng an toàn riêng ở rìa bản đồ và một cây cờ; bấm <b>T</b> rồi bấm phím <b>1-0</b> (hoặc chạm nút màu ở đáy màn hình) để cả đội dồn đánh cờ đội màu đó; phá cờ là đội đó sáp nhập vào đội phá cờ.</div>
- <button style="width:280px;padding:12px;font-size:16px" onclick="startGame()">▶ VÀO TRẬN (PvE)</button>
- <button style="width:280px;padding:12px;font-size:16px;background:#be185d" onclick="document.getElementById('tmMenu').classList.toggle('hidden')">🛡️ CHIẾN ĐẤU THEO TEAM ▾</button>
  <div id="tmMenu" class="pn hidden" style="width:280px;display:flex;flex-direction:column;gap:8px;text-align:left;font-size:12px">
   <div class="row"><span>Số đội (2-10)</span><b id="tmNv" style="color:#fcd34d">4</b></div>
   <div id="tmNG" style="display:grid;grid-template-columns:repeat(5,1fr);gap:5px"></div>
@@ -60,8 +58,7 @@ h1{margin:0;font-size:clamp(26px,6vw,52px);background:linear-gradient(90deg,#22d
   <button style="padding:9px;background:#be185d" onclick="startTeam()">▶ BẮT ĐẦU CHIẾN ĐẤU</button>
  </div>
  <button id="acBtn" style="width:280px;padding:12px;font-size:15px;background:#0ea5e9" onclick="TWE_ACCOUNT.open()">👤 TÀI KHOẢN (đăng nhập)</button>
- <button style="width:280px;padding:12px;font-size:16px;background:#7c3aed" onclick="TWE_ONLINE.open()">🌐 CHƠI ONLINE (4 chế độ)</button>
- <button style="width:280px;padding:12px;font-size:16px;background:#0f766e" onclick="document.getElementById('simMenu').classList.toggle('hidden')">🎥 MÔ PHỎNG ▾</button>
+ <button style="width:280px;padding:12px;font-size:16px;background:#7c3aed" onclick="TWE_ONLINE.open()">🌐 CHƠI ONLINE (5 chế độ)</button>
  <div id="simMenu" class="hidden" style="display:flex;flex-direction:column;gap:6px;width:280px">
   <button style="padding:9px;background:#115e59" onclick="startGame('sim')">⚔️ Mô phỏng 2 team (25 vs 25)</button>
   <button style="padding:9px;background:#9d174d" onclick="startGame('sim4')">🛡️ Mô phỏng 4 team (chỉ số 11)</button>
@@ -91,7 +88,7 @@ const _expT=[30];
 const expNeed=l=>{l=Math.max(1,Math.floor(l)||1);while(_expT.length<l)_expT.push(_expT[_expT.length-1]+expStep(_expT.length));return _expT[l-1]};
 const worth=l=>Math.floor(20+l*l*.35+l*10);
 const PRICE={C:100,B:300,A:800,S:2000,ULTRA:6000,HYPER:20000,SS:10000,SSS:25000,SSSS:60000,SSSSS:150000,MYTHIC:500000};
-const BC={n:'#64748b',h:'#94a3b8',f:'#f97316',z:'#38bdf8',t:'#fbbf24',k:'#fb7185',r:'#22d3ee',m:'#475569',g:'#334155',e:'#67e8f9',b:'#67e8f9'},LEN={b:50,e:50,g:64,m:56,n:48,h:50,f:48,z:48,t:52,k:54,r:58};
+const BC={s:'#f8fafc',j:'#a3e635',o:'#7c3aed',w:'#fb923c',n:'#64748b',h:'#94a3b8',f:'#f97316',z:'#38bdf8',t:'#fbbf24',k:'#fb7185',r:'#22d3ee',m:'#475569',g:'#334155',e:'#67e8f9',b:'#67e8f9'},LEN={s:52,j:60,o:50,w:50,b:50,e:50,g:64,m:56,n:48,h:50,f:48,z:48,t:52,k:54,r:58};
 // Nòng: n=thường(chữ nhật) h=nặng t=TAM GIÁC(hình thang) r=laser f=lửa z=băng. "k:góc:lệch" | "k*N"=N nòng vòng tròn | "k~N/bước"=quạt N nòng
 // Buckshot: tham số mặc định; mỗi xe có thể ghi đè bằng chuỗi 'rc:giật pel:số viên rng:tầm(frame) spr:độ tỏa dm:hệ số sát thương sp:hệ số tốc độ đạn'
 const BKD={rc:4.2,pel:8,rng:22,spr:.3,dm:1.1,sp:1},BK1={rc:1,pel:1,rng:1,spr:1,dm:1};
@@ -1071,7 +1068,8 @@ Object.assign(DGUN,{x:'Break (tách 6 hướng)',v:'Phân hạch 1→2→4→8',
 Object.assign(LEN,{x:52,v:52,e:58,a:54,q:62});
 Object.assign(BC,{x:'#f472b6',v:'#a78bfa',e:'#67e8f9',a:'#fb923c',q:'#ef4444'});
 /* ===== DRONE: chỉ có Nòng thường; các súng khác phải MUA bằng gems (lưu trong D.dguns) ===== */
-const DGP={m:300,g:500,h:600,t:700,k:800,f:1200,z:1200,r:1500,b:1500,x:2000,v:2500,e:3000,a:3500,gatl:5000,mini:6000,rota:7000,chai:8000};
+Object.assign(DGUN,{s:'Pháo quả cầu tuyết (chỉ từ rương Noel)',j:'Móc kéo',o:'Hố đen',w:'Nảy tường'});
+const DGP={j:4000,o:6000,w:3000,m:300,g:500,h:600,t:700,k:800,f:1200,z:1200,r:1500,b:1500,x:2000,v:2500,e:3000,a:3500,gatl:5000,mini:6000,rota:7000,chai:8000};
 function dOwn(k){return k==='n'||window.TWE_ADMINALL===true||(D.dguns||[]).includes(k)}
 function dBuyGun(k){const p=DGP[k];if(p==null||dOwn(k))return;if(D.gems<p){alert('Không đủ gems (cần '+p+' 💎)');return}D.gems-=p;if(!Array.isArray(D.dguns))D.dguns=[];D.dguns.push(k);dSave();dRender()}
 function dShopHtml(){
@@ -1533,14 +1531,14 @@ function tcGo(){
 /* Bạn vào trận với xe đang dùng nhưng MỌI chỉ số nâng cấp = 10, cùng 9 xe tăng
    mạnh nhất (mỗi xe cũng chỉ số 10) — tất cả đấu loạn xạ, ai cũng là mục tiêu. */
 let GODMODE=false;
-function godSetup(){
+function godSetup(spawn){
   GODMODE=true;mode='god';SIM=false;WATCH=false;T4=false;
   player.st={bd:10,bh:10,bs:10,rl:10,maxHp:10,rg:10,mv:10,body:10,rng:10};
   player.cap={...player.cap};player.recalc();player.hp=player.maxHp;
   proj=[];traps=[];minions=[];enemies=[];fx=[];
   const pool=Object.keys(S).filter(k=>S[k].tier!=='ADMIN'&&k!=='basic'&&k!=='custom')
     .sort((a,b)=>S[b].hp-S[a].hp).slice(0,9);
-  pool.forEach((k,i)=>{
+  if(spawn!==false)pool.forEach((k,i)=>{ // máy khách online nhận 9 xe từ chủ phòng
     const e=mkGhost(S[k],'g'+i,i);
     e.hunter=true;
     let n=0;
@@ -1555,7 +1553,7 @@ function godSetup(){
     enemies.push(e);
   });
   /* Nâng bạn lên tầm "thần" cho cân với 9 xe khổng lồ (máu / sát thương / hồi máu) */
-  const top=Math.max(6000,...enemies.map(e=>e.maxHp));
+  const top=Math.max(1000001,...pool.map(k=>S[k].hp));
   player._gj={hp:Math.round(top*1.2),dmg:Math.round(top/45)};
   player.recalc();player.hp=player.maxHp;player.inv=150;
   text(player.x,player.y-60,'👑 THE GOD','#fde047');
@@ -1985,14 +1983,6 @@ const _ge=Enemy.prototype.gainExp,_gl=Enemy.prototype.gainLevels;
 Enemy.prototype.gainExp=function(n){if(GODMODE)return;_ge.call(this,n)};
 Enemy.prototype.gainLevels=function(n){if(GODMODE)return;_gl.call(this,n)};
 
-(function godBtn(){
-  const adm=$('adm');if(!adm||!adm.parentElement)return;
-  const g=document.createElement('button');
-  g.style.cssText='width:280px;padding:12px;font-size:16px;background:#a16207;color:#fff;font-weight:700';
-  g.textContent='👑 THE GOD (bạn chỉ số 10 + 9 xe mạnh nhất)';
-  g.onclick=()=>startGame('god');
-  adm.parentElement.parentElement.insertBefore(g,adm.parentElement);
-})();
 (function helpTxt(){
   const help=[...document.querySelectorAll('#menu .mu')].find(e=>e.textContent.includes('Buckshot'));
   if(help)help.insertAdjacentHTML('beforeend',' <b>Nòng tam giác Doom:</b> đạn tam giác nổ sau <b>5 giây</b> với sát thương và phạm vi <b>siêu to</b> (vòng cam là vùng nổ). <b>Súng thần</b> bắn siêu nhanh với đạn to bay chậm; <b>súng năng lượng</b> có thanh nạp dọc thân súng (càng đầy đạn càng to, tầm càng xa; đầy thì bắn laser). <b>Chế độ The God:</b> bạn vào trận với xe đang dùng nhưng <b>mọi chỉ số = 10</b>, cùng <b>9 xe mạnh nhất</b> (cũng chỉ số 10) đấu loạn xạ với nhau — ai cũng là mục tiêu, kể cả bạn.');
@@ -2269,6 +2259,6 @@ addEventListener('keydown',e=>{
 })();
 </script>
 <script src="hub.js"></script><script src="account.js"></script><script src="admin.js"></script>
-<script src="map.js"></script><script src="online.js"></script>
+<script src="map.js"></script><script src="guns.js"></script><script src="online.js"></script>
 <script src="/net.js"></script>
 </body></html>

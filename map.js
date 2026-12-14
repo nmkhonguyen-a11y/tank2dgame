@@ -100,18 +100,17 @@
     }
     out.__theme = theme; return out;
   }
+  window.TWE_THEME = themeNow;
   const _buildObs = buildObs;
   buildObs = function () {
-    const th = (typeof mode !== 'undefined' && mode === 'pve' && !(typeof T4 !== 'undefined' && T4)) ? themeNow() : 'classic';
+    const th = window.TWE_ROOM_THEME || themeNow(); // mọi chế độ; online dùng chung chủ đề của phòng
     if (th === 'pre' || th === 'xmas') return genObs(th, MAP);
     const o = _buildObs.apply(this, arguments); o.__theme = ''; return o;
   };
   const _begin = begin;
   begin = function (m) {
     try {
-      const pve = !(m === 'pvp' || m === 'sim' || m === 'sim4' || m === 'team' || m === 'team4');
-      const want = pve ? themeNow() : 'classic', have = (OBS && OBS.__theme) || '';
-      if ((want === 'classic' ? '' : want) !== have) MAP = -1;          // ép dựng lại bản đồ
+            MAP = -1; // luôn dựng lại bản đồ cho trận mới
     } catch (e) { }
     return _begin.apply(this, arguments);
   };
@@ -258,6 +257,8 @@
       if (!pool.length) pool = Object.keys(S).filter(k => (kind === 'etank' ? S[k].xmas : S[k].tier === 'SS' && !S[k].xmas));
       const k = pool[Math.floor(Math.random() * pool.length)]; res.tank = k; if (D.owned.includes(k)) { res.dup = true; res.gems = DUPG[S[k].tier] || 5000; D.gems += res.gems } else D.owned.push(k);
     } else if (kind === 'spin') D.spins = (D.spins || 0) + 1;
+    if (!Array.isArray(D.dguns)) D.dguns = [];
+    if (!D.dguns.includes('s') && Math.random() < .12) { D.dguns.push('s'); toast('☃️ Bạn nhận được súng Pháo quả cầu tuyết! Lắp vào drone để dùng.', 8000) }
     save(); try { menuInfo() } catch (e) { }
     return res;
   }
@@ -301,7 +302,7 @@
     t.textContent = msg; t.style.opacity = 1; clearTimeout(t._h); t._h = setTimeout(() => { t.style.opacity = 0 }, ms || 4500);
   }
   function chestTick() {
-    if (!live() || mode !== 'pve' || SIM || WATCH) { if (!live()) MC = null; return }
+    if (!live() || SIM || WATCH) { if (!live()) MC = null; return }
     const b = bucketNow();
     if (!MC || (MC.b !== b && !MC.forced) || MC.map !== MAP || MC.obs !== OBS) {
       const was = MC && MC.b === b; MC = chestFor(b); if (MC) { MC.map = MAP; MC.obs = OBS }
@@ -309,7 +310,8 @@
     }
     if (MC && !MC.taken && Math.hypot(player.x - MC.x, player.y - MC.y) < (player.r || 30) + 36) {
       MC.taken = true; if (!MC.forced) store.set('twe_mc', String(MC.b)); ensure();
-      D.chests[MC.type] = (D.chests[MC.type] || 0) + 1; save(); const ci = chestInfo(MC.type);
+      D.chests[MC.type] = (D.chests[MC.type] || 0) + 1;
+      if (player.pvp) { const p = player; player = null; try { save() } finally { player = p } } else save(); const ci = chestInfo(MC.type);
       text(player.x, player.y - 60, '+1 ' + ci.ic + ' ' + ci.n, '#fde047'); toast('🎁 Bạn nhặt được ' + ci.ic + ' ' + ci.n + '! Mở ở Menu → 🎄 Sự kiện' + (CHX[MC.type] ? '' : ' / Nhiệm vụ & Rương'), 5000);
     }
   }
@@ -400,7 +402,7 @@
     CFG, THEMES, SK, CHX, XT, _dbg: { genObs, chestFor: b => chestFor(b), openX },
     now: themeNow, auto: themeAuto, eventOn,
     set(v) { if (v === 'auto' || !v) { try { localStorage.removeItem('twe_theme') } catch (e) { } } else store.set('twe_theme', v); toast('Bản đồ: ' + (v === 'auto' ? 'tự động (' + THEMES[themeAuto()].n + ')' : THEMES[v] ? THEMES[v].n : v) + ' — áp dụng ở ván mới'); },
-    spawnChest(type) { if (!live() || mode !== 'pve') return false; MC = { b: bucketNow(), x: player.x + 260, y: player.y, type: type || (eventOn() ? 'xl' : 'g'), taken: false, forced: true, map: MAP, obs: OBS }; toast('🎁 Rương xuất hiện cạnh bạn (admin)'); return true },
+    spawnChest(type) { if (!live()) return false; MC = { b: bucketNow(), x: player.x + 260, y: player.y, type: type || (eventOn() ? 'xl' : 'g'), taken: false, forced: true, map: MAP, obs: OBS }; toast('🎁 Rương xuất hiện cạnh bạn (admin)'); return true },
     give(t, n) { ensure(); if (!CHX[t]) return false; D.chests[t] += n || 1; save(); return true }
   };
   if (window.TWE_ADM_UI && TWE_ADM_UI.con) {
@@ -410,7 +412,7 @@
       if (c === 'theme' || c === 'xchest' || c === 'xgive') {
         inp.value = '';
         if (c === 'theme') { if (['pre', 'xmas', 'classic', 'auto'].includes(a[1])) TWE_MAPS.set(a[1]); else toast('Dùng: /theme pre | xmas | classic | auto') }
-        else if (c === 'xchest') { if (!TWE_MAPS.spawnChest(a[1])) toast('Cần đang trong trận PvE') }
+        else if (c === 'xchest') { if (!TWE_MAPS.spawnChest(a[1])) toast('Cần đang trong trận') }
         else { if (TWE_MAPS.give(a[1], +a[2] || 1)) toast('Đã cấp ' + (+a[2] || 1) + ' ' + CHX[a[1]].ic + ' ' + CHX[a[1]].n); else toast('Mã rương: ' + CHK.join(', ')) }
         return;
       }

@@ -29,6 +29,8 @@
 
   function cleanCfg(o, base) {
     o = o || {}; const has = !!base; base = base || {};
+    const god = o.mode === 'god' || (!o.mode && !!base.god); // THE GOD = PvE co-op + luật riêng
+    if (o.mode === 'god') o = Object.assign({}, o, { mode: 'pve' });
     const mode = MODE_DEF[o.mode] ? o.mode : (MODE_DEF[base.mode] ? base.mode : 'team');
     const changed = has && o.mode && o.mode !== base.mode;
     const cur = Object.assign({ lv: 11, max: 10, pub: true, fair: false },
@@ -37,7 +39,8 @@
     ['lv', 'teams', 'kills', 'time', 'bots', 'max', 'pub', 'fair'].forEach(k => { if (o[k] !== undefined) cur[k] = o[k]; });
     const team = mode === 'team' || mode === 'koth';
     return {
-      mode,
+      mode, god: god && mode === 'pve',
+      theme: ['pre', 'xmas', 'classic'].includes(o.theme || base.theme) ? (o.theme || base.theme) : '',
       lv: clamp(cur.lv, 1, 11, 11),
       teams: team ? clamp(cur.teams, 2, 10, 2) : 0,
       kills: team ? clamp(cur.kills, 5, 600, MODE_DEF[mode].kills) : 0,
@@ -218,7 +221,7 @@
       switch (m.t) {
         case 'hello': setName(c, m.name); send(c, { t: 'welcome', id: c.id }); if (r) pushRoom(r); break; // gửi lại welcome phòng khi tin đầu bị lỡ
         case 'ping': send(c, { t: 'pong', ts: m.ts }); break;
-        case 'rooms': send(c, { t: 'rooms', list: [...rooms.values()].filter(x => x.cfg.pub && x.state !== 'ended').map(x => ({ code: x.code, host: (x.players.get(x.host) || {}).name, n: x.players.size, max: x.cfg.max, state: x.state, lv: x.cfg.lv, kills: x.cfg.kills, mode: x.cfg.mode })).slice(0, 30) }); break;
+        case 'rooms': send(c, { t: 'rooms', list: [...rooms.values()].filter(x => x.cfg.pub && x.state !== 'ended').map(x => ({ code: x.code, host: (x.players.get(x.host) || {}).name, n: x.players.size, max: x.cfg.max, state: x.state, lv: x.cfg.lv, kills: x.cfg.kills, mode: x.cfg.god ? 'god' : x.cfg.mode })).slice(0, 30) }); break;
         case 'create': setName(c, m.name); if (m.tk) c.tk = String(m.tk).slice(0, 40); createRoom(c, m.cfg); break;
         case 'join': {
           setName(c, m.name); if (m.tk) c.tk = String(m.tk).slice(0, 40);
