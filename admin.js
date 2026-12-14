@@ -18,7 +18,7 @@
   let FXON = false, fxUntil = 0, fxW = {}, fxWUntil = 0; const adx = () => isAdm() || FXON; // FXON: máy người chơi thường đang chịu hiệu ứng do admin bật cho tất cả
   const $q = id => document.getElementById(id);
   const ADM = window.TWE_ADM = { noclip: false, god: false, infGems: false, infExp: false, speed: 1, dmg: 1, rate: 1, invisible: false, hitbox: false, night: false, rain: false, snow: false, storm: false, freezeAll: false, brush: '', brushSize: 120, dark: false, darkNpc: true, darkR: 260, infAmmo: false, spec: null };
-  let admTok = '', admExp = 0, tab = 'users', msg = '', users = [], total = 0, sel = null, codes = [], shop = [], backups = [], lastQ = '';
+  let admTok = '', admExp = 0, tab = 'users', msg = '', users = [], total = 0, sel = null, codes = [], shop = [], backups = [], health = null, lastQ = '';
 
   /* ================= A) BẢNG QUẢN TRỊ ================= */
   const css = document.createElement('style');
@@ -97,6 +97,7 @@
     return '<div class="pn"><b>📢 Thông báo toàn máy chủ</b><div class="adr"><input id="syM" maxlength="200" placeholder="Nội dung thông báo hiện cho mọi người đang online" style="flex:1;min-width:240px"><button style="background:#0ea5e9" onclick="TWE_ADMIN.announce()">GỬI</button></div></div>' +
       '<div class="pn"><b>🎯 Lệnh lên người chơi đang online</b><div class="adr"><input id="syA" placeholder="ID tài khoản" style="width:130px"><button onclick="TWE_ADMIN.cmd(\'freeze\')">🧊 Đóng băng 8s</button><button onclick="TWE_ADMIN.cmd(\'tpme\')">🧲 Kéo về chỗ tôi</button><button class="red" onclick="TWE_ADMIN.cmd(\'kick\')">👢 Đuổi khỏi máy chủ</button></div><div class="mu" style="font-size:11px">Dịch chuyển "kéo về chỗ tôi" dùng vị trí hiện tại của bạn trong trận. Cấm chat / khóa tài khoản: vào tab Tài khoản.</div></div>' +
       '<div class="pn"><b>💾 Sao lưu / khôi phục dữ liệu máy chủ</b><div class="adr"><button style="background:#16a34a" onclick="TWE_ADMIN.backup()">TẠO BẢN SAO LƯU NGAY</button><button onclick="TWE_ADMIN.loadBackups()">🔄 Tải danh sách</button></div>' +
+      (health ? '<div class="mu" style="font-size:12px">Kho dữ liệu: <b>' + esc(health.kind) + '</b> · ' + (health.persistent === false ? '⚠️ tạm thời (mất khi deploy)' : health.persistent ? 'giữ lâu dài' : 'chưa rõ có giữ lâu dài') + ' · ghi dữ liệu: ' + (health.write ? '✅ OK' : '<b style="color:#f87171">❌ ' + esc(health.error || 'lỗi') + '</b>') + '</div>' : '') +
       (backups.length ? '<table><tr><th>Bản sao lưu</th><th>Thời gian</th><th></th></tr>' + backups.map(b => '<tr><td>' + esc(b.name) + '</td><td>' + fdate(b.t) + '</td><td><button class="red" style="padding:2px 8px" onclick="TWE_ADMIN.restore(\'' + esc(b.name) + '\')">KHÔI PHỤC</button></td></tr>').join('') + '</table>' : '<div class="mu">Chưa tải / chưa có bản sao lưu.</div>') +
       '<div class="mu" style="font-size:11px">Khôi phục sẽ đưa MỌI tài khoản về thời điểm sao lưu (trạng thái hiện tại được sao lưu tự động trước khi khôi phục).</div></div>';
   }
@@ -160,7 +161,7 @@
         await A('/api/admin/cmd', body); setMsg('Đã gửi lệnh.', true);
       });
     },
-    async loadBackups() { await run(async () => { backups = (await A('/api/admin/backup', { action: 'list' })).backups }) },
+    async loadBackups() { await run(async () => { const r = await A('/api/admin/backup', { action: 'list' }); backups = r.backups; health = r.health || null }) },
     async backup() { await run(async () => { const r = await A('/api/admin/backup', { action: 'create' }); backups = r.backups; setMsg('Đã tạo bản sao lưu ' + esc(r.name), true) }) },
     async restore(n) { if (!confirm('KHÔI PHỤC dữ liệu về bản "' + n + '"? Mọi thay đổi sau thời điểm đó sẽ mất (đã có bản sao lưu tự động trước đó).')) return; await run(async () => { const r = await A('/api/admin/backup', { action: 'restore', name: n }); setMsg('Đã khôi phục ' + esc(n) + ' (' + r.accounts + ' tài khoản).', true); users = []; await this.search(true) }) },
     tools(show) { toolsToggle(show) }
