@@ -22,7 +22,8 @@ function fileStore(dir) {
     async flush(db) { fs.mkdirSync(dir, { recursive: true }); const tmp = file + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(db)); fs.renameSync(tmp, file); },
     async saveBackup(name, db) { fs.mkdirSync(bk, { recursive: true }); fs.writeFileSync(path.join(bk, name + '.json'), JSON.stringify(db)); },
     async listBackups() { if (!fs.existsSync(bk)) return []; return fs.readdirSync(bk).filter(f => f.endsWith('.json')).map(f => ({ name: f.slice(0, -5), t: fs.statSync(path.join(bk, f)).mtimeMs })).sort((a, b) => b.t - a.t).slice(0, 30); },
-    async loadBackup(name) { const f = path.join(bk, name + '.json'); return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : null; }
+    async loadBackup(name) { const f = path.join(bk, name + '.json'); return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : null; },
+    async probe() { fs.mkdirSync(dir, { recursive: true }); const f = path.join(dir, '.probe'); fs.writeFileSync(f, String(Date.now())); fs.unlinkSync(f); return true; } // thử ghi để biết kho có ghi được không
   };
 }
 function upstashStore(url, token) {
@@ -76,6 +77,7 @@ function upstashStore(url, token) {
       }
     },
     async listBackups() { return JSON.parse((await cmd(['GET', 'twe:bklist'])) || '[]'); },
+    async probe() { const k = 'twe:probe'; await cmd(['SET', k, String(Date.now())]); const v = await cmd(['GET', k]); await cmd(['DEL', k]); if (!v) throw new Error('Ghi được nhưng đọc lại không thấy dữ liệu'); return true; }, // thử ghi/đọc/xóa 1 khóa nhỏ
     async loadBackup(name) {
       const ix = await cmd(['GET', 'twe:bk:' + name + ':index']);
       if (!ix) { const v = await cmd(['GET', 'twe:bk:' + name]); return v ? JSON.parse(v) : null; } // bản sao lưu kiểu cũ (1 khóa duy nhất)
@@ -165,7 +167,7 @@ function create(opt) {
   const hooks = opt.hooks || {}; // kick(aid), announce(msg), cmd(aid, obj) do server.js gắn vào hub
 
   const emptyMeta = () => ({ codes: {}, shop: {}, trades: {}, bans: { ips: {} }, adminN: 0 });
-  let db = { users: {}, accounts: {}, meta: emptyMeta() }, ready = false, loadErr = '';
+  let db = { users: {}, accounts: {}, meta: emptyMeta() }, ready = false, loadErr = '', saveErr = '';
   const fixMeta = () => { const m = Object.assign(emptyMeta(), db.meta || {}); m.bans = Object.assign({ ips: {} }, m.bans || {}); db.meta = m; };
   const dirty = { acc: new Set(), index: false }; let timer = null, flushing = false;
 
@@ -179,8 +181,8 @@ function create(opt) {
     if (timer) { clearTimeout(timer); timer = null; }
     if (flushing || !ready || (!dirty.acc.size && !dirty.index)) return;
     flushing = true; const snap = { acc: new Set(dirty.acc), index: dirty.index }; dirty.acc.clear(); dirty.index = false;
-    try { await store.flush(db, snap); }
-    catch (e) { console.error('[tài khoản] Lưu thất bại:', e.message); snap.acc.forEach(id => dirty.acc.add(id)); dirty.index = true; if (!timer) timer = setTimeout(() => { timer = null; flushNow(); }, 8000); }
+    try { await store.flush(db, snap); saveErr = ''; }
+    catch (e) { saveErr = String(e.message || e).slice(0, 200); console.error('[tài khoản] Lưu thất bại:', e.message); snap.acc.forEach(id => dirty.acc.add(id)); dirty.index = true; if (!timer) timer = setTimeout(() => { timer = null; flushNow(); }, 8000); }
     finally { flushing = false; }
   }
 
@@ -256,7 +258,7 @@ function create(opt) {
     cors(req, res);
     if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
     const route = url.split('?')[0], query = url.includes('?') ? url.slice(url.indexOf('?') + 1) : '', lite = /(^|&)lite=1/.test(query);
-    if (route === '/api/status') return send(res, 200, { ok: true, ready, accounts: Object.keys(db.accounts).length, storage: store.kind, persistent: store.persistent, error: loadErr || undefined });
+    if (route === '/api/status') return send(res, 200, { ok: true, ready, accounts: Object.keys(db.accounts).length, storage: store.kind, persistent: store.persistent, error: loadErr || undefined, saveError: saveErr || undefined });
     if (!ready) return fail(res, 503, 'Kho dữ liệu tài khoản chưa sẵn sàng, thử lại sau ít giây');
     if (route === '/api/shop' && req.method === 'GET') return send(res, 200, { ok: true, shop: shopList() }); // công khai: ai cũng xem được cửa hàng
     let b = {};
@@ -541,7 +543,9 @@ function create(opt) {
               db = snap; fixMeta(); Object.keys(db.accounts).forEach(id => dirty.acc.add(id)); mark();
               return send(res, 200, { ok: true, restored: name, accounts: Object.keys(db.accounts).length });
             }
-            return send(res, 200, { ok: true, backups: await store.listBackups() });
+            const out = { ok: true, backups: await store.listBackups() };
+            try { await store.probe(); out.health = { kind: store.kind, persistent: store.persistent, write: !saveErr, error: saveErr || undefined }; } catch (e) { out.health = { kind: store.kind, persistent: store.persistent, write: false, error: String((e && e.message) || e).slice(0, 200) }; }
+            return send(res, 200, out);
           }
           case '/api/admin/announce': { if (hooks.announce) hooks.announce({ t: 'announce', m: String(b.m || '').slice(0, 200), by: acc.username }); return send(res, 200, { ok: true, sent: !!hooks.announce }); }
           case '/api/admin/cmd': { // lệnh trực tiếp lên người chơi đang online: freeze / tp / kick
