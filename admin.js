@@ -302,7 +302,7 @@
   };
 
   /* ================= C) MÀN HÌNH CHỜ KHI CHẾT ================= */
-  let deathWait = 3, lastBegin, dwTimer = 0, dwOn = false, dwPvp = false;
+  let deathWait = 0, lastBegin, dwTimer = 0, dwOn = false, dwPvp = false;
   const dw = document.createElement('div'); dw.id = 'deathWait'; dw.className = 'ov hidden'; dw.style.zIndex = 40;
   ((($q('over') && $q('over').parentNode) || document.body)).appendChild(dw);
   ['mousedown', 'mouseup', 'click', 'contextmenu', 'wheel'].forEach(ev => dw.addEventListener(ev, e => e.stopPropagation()));

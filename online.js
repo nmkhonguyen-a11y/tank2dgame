@@ -488,7 +488,19 @@
     player.hp = player.maxHp; const q = spawnFor(player.team, 0, true); player.x = q.x; player.y = q.y; player.inv = 180; player.frz = 0; player.stun = 0;
     boom(player.x, player.y); text(player.x, player.y - 40, 'HỒI SINH', '#22c55e'); lastSt = 0;
   };
-  const _gameOver = gameOver; gameOver = function () { if (ON && MODE === 'pve') send({ t: 'die', by: null, bt: null }); return _gameOver.apply(this, arguments) };
+  const _gameOver = gameOver; gameOver = function () {
+    if (!ON || MODE !== 'pve') return _gameOver.apply(this, arguments);
+    send({ t: 'die', by: null, bt: null }); player.hp = 1; player.inv = 1e9; setTimeout(reviveNow, 0);
+  };
+  function reviveNow() { // PvE / THE GOD: hồi sinh ngay, không hiện màn hình; vẫn mất 75% cấp
+    if (!ON || !player) return;
+    const old = player;
+    if (!old.admin) { D.level = Math.max(1, Math.floor(old.level * .25)); D.exp = 0; D.st = fresh().st; D.type = D.owned.includes(old.typeKey) ? old.typeKey : 'basic'; try { localStorage.setItem(KEY, JSON.stringify(D)) } catch (e) { } }
+    boom(old.x, old.y); evoQ = []; player = new P(); player.team = myTeam;
+    if (old._gj) { player.st = old.st; player.cap = old.cap; player._gj = old._gj; player.recalc(); player.hp = player.maxHp }
+    randSpawn(); player.inv = 180; lastSt = 0; save();
+    text(player.x, player.y - 40, 'HỒI SINH' + (old.admin ? '' : ' · Cấp ' + old.level + ' → ' + player.level), '#22c55e');
+  }
   const ownerOf = o => o === player ? 0 : ((AUTH && o && o.nid && !o.net) ? o.nid : -1); // 0 = bản thân, >0 = bot/NPC của chủ phòng, -1 = bỏ qua
   const _fireL = fireL; fireL = function (o, x, y, a, dm, c) {
     if (ON && ready) { const ow = ownerOf(o); if (ow >= 0) outL.push({ n: ow, l: [r1(x), r1(y), r2(a), Math.round(dm * (GB && GB.km || 1)), c] }) }
