@@ -19,7 +19,7 @@
   const TEAMALL = ['b', 'g', 'r', 'y', 'c', 'p', 'o', 'm', 't', 'w']; // trùng với TEAMALL của game
   const MODE_DEF = {
     team: { teams: 2, kills: 50, time: 600, bots: 5 },
-    koth: { teams: 2, kills: 100, time: 600, bots: 5 },
+    koth: { teams: 2, kills: 100, time: 600, bots: 5, hills: 1 },
     br: { teams: 0, kills: 0, time: 600, bots: 0 },
     pve: { teams: 0, kills: 0, time: 1800, bots: 0 }
   };
@@ -35,8 +35,8 @@
     const changed = has && o.mode && o.mode !== base.mode;
     const cur = Object.assign({ lv: 11, max: 10, pub: true, fair: false },
       has ? { lv: base.lv, max: base.max, pub: base.pub, fair: base.fair } : {},
-      MODE_DEF[mode], (!changed && has) ? { teams: base.teams, kills: base.kills, time: base.time, bots: base.bots } : {});
-    ['lv', 'teams', 'kills', 'time', 'bots', 'max', 'pub', 'fair'].forEach(k => { if (o[k] !== undefined) cur[k] = o[k]; });
+      MODE_DEF[mode], (!changed && has) ? { teams: base.teams, kills: base.kills, time: base.time, bots: base.bots, hills: base.hills, ch: base.ch } : {});
+    ['lv', 'teams', 'kills', 'time', 'bots', 'max', 'pub', 'fair', 'hills', 'ch'].forEach(k => { if (o[k] !== undefined) cur[k] = o[k]; });
     const team = mode === 'team' || mode === 'koth';
     return {
       mode, god: god && mode === 'pve',
@@ -46,6 +46,8 @@
       kills: team ? clamp(cur.kills, 5, 600, MODE_DEF[mode].kills) : 0,
       time: (mode === 'pve' && +cur.time === 0) ? 0 : clamp(cur.time, 60, mode === 'pve' ? 7200 : 1800, MODE_DEF[mode].time),
       bots: team ? clamp(cur.bots, 0, 20, 5) : 0,
+      hills: mode === 'koth' ? clamp(cur.hills, 1, 5, 1) : 0,
+      ch: mode === 'pve' ? clamp(cur.ch, 0, 10, 0) : 0, // >0: server PvE chung
       max: clamp(cur.max, mode === 'pve' ? 1 : 2, 10, 10),
       pub: !!cur.pub, fair: !!cur.fair
     };
@@ -61,7 +63,7 @@
     function addConn(tx) {
       const c = { tx, id: (nextId++).toString(36), name: 'Player', room: null, tokens: 0, win: Date.now(), team: 'b', ready: false, tk: 'basic', kills: 0, deaths: 0, lastDie: 0, alive: true, place: 0, inz: false, aid: '', uadmin: false, lastG: 0 };
       conns.set(c.id, c);
-      send(c, { t: 'welcome', id: c.id });
+      send(c, { t: 'welcome', id: c.id }); send(c, { t: 'pvech', n: pveCh() });
       return c;
     }
     function drop(c) { if (!conns.has(c.id)) return; conns.delete(c.id); if (c.aid && aidIdx.get(c.aid) === c) aidIdx.delete(c.aid); leaveRoom(c); }
@@ -155,11 +157,16 @@
       }, COUNTDOWN_MS);
     }
     function kothTick(r) {
-      const pres = {};
-      members(r).forEach(p => { if (p.inz && p.alive !== false) pres[p.team] = (pres[p.team] || 0) + 1; });
-      Object.keys(r.hz || {}).forEach(t => { if (r.hz[t] > 0) pres[t] = (pres[t] || 0) + r.hz[t]; });
-      const ts = Object.keys(pres).filter(t => pres[t] > 0);
-      if (ts.length === 1 && r.score[ts[0]] !== undefined) { r.score[ts[0]]++; checkWin(r); }
+      let sc = false;
+      for (let h = 1; h <= (r.cfg.hills || 1); h++) { // mỗi đồi: đội đứng một mình được 1 điểm/giây
+        const pres = {};
+        members(r).forEach(p => { if (p.inz === h && p.alive !== false) pres[p.team] = (pres[p.team] || 0) + 1; });
+        const z = (r.hz && r.hz[h]) || {};
+        Object.keys(z).forEach(t => { if (z[t] > 0) pres[t] = (pres[t] || 0) + z[t]; });
+        const ts = Object.keys(pres).filter(t => pres[t] > 0);
+        if (ts.length === 1 && r.score[ts[0]] !== undefined) { r.score[ts[0]]++; sc = true; }
+      }
+      if (sc) checkWin(r);
     }
     function checkWin(r) {
       if (!isTeamMode(r)) return;
@@ -195,6 +202,7 @@
       }, RESET_MS);
     }
 
+    const pveCh = () => clamp(opt.pveCh, 1, 10, 3);
     function findQuick() {
       let best = null;
       for (const r of rooms.values()) {
@@ -258,6 +266,15 @@
           const e = joinChecked(c, t.room); if (e) send(c, { t: 'err', m: e });
           break;
         }
+        case 'quickpve': { // chơi PvE ngay: rơi ngẫu nhiên vào 1 trong N server chung
+          setName(c, m.name); if (m.tk) c.tk = String(m.tk).slice(0, 40);
+          const ch = 1 + Math.floor(Math.random() * pveCh()); let t = null;
+          for (const x of rooms.values()) if (x.cfg.mode === 'pve' && x.cfg.ch === ch && x.cfg.pub && x.state !== 'ended' && !isFull(x) && (!t || x.players.size > t.players.size)) t = x;
+          if (t) { const e = joinChecked(c, t); if (e) send(c, { t: 'err', m: e }); else joinRoom(c, t); }
+          else createRoom(c, { mode: 'pve', ch, pub: true, max: 10, theme: m.theme });
+          break;
+        }
+        case 'setch': if (c.uadmin) { opt.pveCh = clamp(m.n, 1, 10, 3); send(c, { t: 'pvech', n: pveCh() }); } break;
         case 'quick': {
           setName(c, m.name); if (m.tk) c.tk = String(m.tk).slice(0, 40);
           const t = findQuick();
@@ -294,7 +311,7 @@
         case 'endgame': if (isHost && r.state === 'playing') endMatch(r, 'done', 'host'); break;
         case 'st': { // trạng thái xe: chuyển tiếp cho người khác trong phòng
           if (!r || r.state !== 'playing') break;
-          m.id = c.id; if (m.tk) c.tk = String(m.tk).slice(0, 40); c.inz = !!m.z;
+          m.id = c.id; if (m.tk) c.tk = String(m.tk).slice(0, 40); c.inz = +m.z || 0;
           bcast(r, m, c.id); break;
         }
         case 'fire': {

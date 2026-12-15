@@ -1779,7 +1779,7 @@ function nStep(){
       enemies.forEach(e=>{if(!e.dead&&foeOf(o,e)&&Math.hypot(p.x-e.x,p.y-e.y)<e.r+p.r)nStun(e)});
       if(player&&o!==player&&!ff(o,player)&&Math.hypot(p.x-player.x,p.y-player.y)<24+p.r)nStun(player);
       if(frame%3===0)nSpark(p.x,p.y,p.col);
-    }else{
+    }else if(k==='a'){
       let tg=null,bd=1e9;
       const chk=e=>{if(!e||e.dead||!foeOf(p.own,e))return;const d=Math.hypot(e.x-p.x,e.y-p.y);if(d<bd){bd=d;tg=e}};
       enemies.forEach(chk);if(player&&p.own!==player)chk(player);
