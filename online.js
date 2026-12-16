@@ -405,7 +405,7 @@
     });
   }
   function onTo(d) {
-    if (!ON || !player || d.k !== 'rw') return;
+    if (!ON || !player || d.k !== 'rw') return; if (!d.sh) try { TWE_Q.add('kill') } catch (e) { }
     if (d.exp) player.addExp(d.exp);
     if (d.lv) player.addLevels(d.lv);
     if (d.g) { D.gems += d.g; try { qStat('gems', d.g) } catch (e) { } }
@@ -756,7 +756,7 @@
       (curMode() === 'ws' ? '<div class="row"><span>Máy chủ</span><input id="olUrl" value="' + esc(defUrl()) + '" onchange="TWE_ONLINE.setUrl(this.value)" style="width:260px"></div>' : '<div class="mu" style="font-size:11px;text-align:left">P2P: người tạo phòng làm “máy chủ” ngay trên trình duyệt của họ (giữ tab mở). Người khác vào bằng mã phòng. Chạy được trên GitHub Pages.</div>') +
       '<div class="row"><span>Xe tăng</span>' + tankSel('olTk') + '</div></div>' +
       (curMode() === 'ws' ? '<div class="olH">🌍 SERVER CHUNG <span class="mu" style="font-size:11px">· ' + pveN + ' server mỗi chế độ, tự rơi vào 1 server để gặp nhiều người</span></div><div class="pn" style="display:flex;gap:6px;flex-wrap:wrap">' + ['pve', 'god', 'team', 'koth'].map(k => '<button style="background:#16a34a" onclick="TWE_ONLINE.quickCh(\'' + k + '\')">' + MODES[k].ico + ' ' + MODES[k].name + '</button>').join('') + (isAdm() ? '<button style="background:#334155" onclick="TWE_ONLINE.setCh()">⚙ Số server</button>' : '') + '</div>' : '') +
-      '<div class="olH" style="margin-top:4px">👤 SOLO <span class="mu" style="font-size:11px">· phòng riêng của bạn, vào chơi ngay</span></div><div class="pn" style="display:flex;gap:6px;flex-wrap:wrap">' + ['pve', 'god', 'team', 'koth'].map(k => '<button onclick="TWE_ONLINE.solo(\'' + k + '\')">' + MODES[k].ico + ' ' + MODES[k].name + '</button>').join('') + '</div>' +
+      '<div class="olH" style="margin-top:4px">👥 PHÒNG RIÊNG <span class="mu" style="font-size:11px">· tạo phòng rồi gửi mã phòng hoặc ID để mời bạn bè vào chơi cùng</span></div><div class="pn" style="display:flex;gap:6px;flex-wrap:wrap">' + ['pve', 'god', 'team', 'koth'].map(k => '<button onclick="TWE_ONLINE.solo(\'' + k + '\')">' + MODES[k].ico + ' ' + MODES[k].name + '</button>').join('') + '</div>' +
       '<div class="olH" style="margin-top:4px">➕ Tạo phòng — chọn chế độ</div>' +
       '<div class="pn" style="display:flex;gap:8px;flex-wrap:wrap">' + Object.keys(MODES).map(k => '<button class="olm" onclick="TWE_ONLINE.create(\'' + k + '\')"><b>' + MODES[k].ico + ' ' + MODES[k].name + '</b><span>' + MODES[k].desc.slice(0, 92) + '…</span></button>').join('') + '</div>' +
       '<div class="pn" style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">' + (curMode() === 'ws' ? '<button style="background:#7c3aed" onclick="TWE_ONLINE.quick()">⚡ GHÉP TRẬN NHANH</button>' : '') + '<input id="olCode" maxlength="4" placeholder="MÃ PHÒNG" style="width:120px;text-transform:uppercase;text-align:center"><button onclick="TWE_ONLINE.join($(\'olCode\').value)">VÀO PHÒNG</button>' + (curMode() === 'ws' ? '<button style="background:#334155" onclick="TWE_ONLINE.list()">🔄 Danh sách</button>' : '') + '</div>' +
@@ -852,7 +852,7 @@
     async quickCh(md) { try { await connect(); send({ t: 'quickch', mode: md, name: prefs().name, tk: (md === 'pve' || md === 'god') ? (S[D.type] ? D.type : 'basic') : myTankFor(), theme: window.TWE_THEME ? TWE_THEME() : '' }) } catch (e) { } },
     specBack() { doRevive() },
     specLobby() { endSpec(); leave(false) },
-    async solo(md) { soloNext = true; await this.create(md, true) },
+    async solo(md) { await this.create(md, true) }, // phòng riêng: không công khai, chờ bạn bè vào rồi chủ phòng bấm bắt đầu
     async setCh() { const n = prompt('Số server PvE chung (1-10):', pveN); if (n) try { await connect(); send({ t: 'setch', n: +n }) } catch (e) { } },
     pick(k) { lsSet({ tk: k }); send({ t: 'pick', tk: k }) },
     setMode(v) { lsSet({ mode: v }); if (ws) { try { ws.close() } catch (e) { } ws = null } p2pClose(); status = ''; render() },

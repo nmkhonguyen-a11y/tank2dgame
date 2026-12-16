@@ -257,6 +257,7 @@
       if (!pool.length) pool = Object.keys(S).filter(k => (kind === 'etank' ? S[k].xmas : S[k].tier === 'SS' && !S[k].xmas));
       const k = pool[Math.floor(Math.random() * pool.length)]; res.tank = k; if (D.owned.includes(k)) { res.dup = true; res.gems = DUPG[S[k].tier] || 5000; D.gems += res.gems } else D.owned.push(k);
     } else if (kind === 'spin') D.spins = (D.spins || 0) + 1;
+    try { window.TWE_Q && TWE_Q.add('chest') } catch (e) { }
     if (!Array.isArray(D.dguns)) D.dguns = [];
     if (!D.dguns.includes('s') && Math.random() < .12) { D.dguns.push('s'); toast('☃️ Bạn nhận được súng Pháo quả cầu tuyết! Lắp vào drone để dùng.', 8000) }
     save(); try { menuInfo() } catch (e) { }

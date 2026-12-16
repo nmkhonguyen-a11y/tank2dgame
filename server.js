@@ -16,7 +16,7 @@ accounts = require('./accounts.js').create({ hooks: { kick: id => hub.kickAid(id
 hub = require('./hub.js').createHub({ pveCh: +process.env.PVE_CHANNELS || 3, verify: tok => accounts.verify(tok), isMuted: id => accounts.isMuted(id) });
 const rooms = hub.rooms, conns = hub.conns;
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8' };
-const STATIC_FILES = ['index.html', 'online.js', 'hub.js', 'account.js', 'admin.js', 'map.js', 'guns.js', 'peerjs.min.js'];
+const STATIC_FILES = ['index.html', 'online.js', 'hub.js', 'account.js', 'admin.js', 'map.js', 'guns.js', 'quests.js', 'peerjs.min.js'];
 
 /* ---------------- HTTP ---------------- */
 const server = http.createServer((req, res) => {
