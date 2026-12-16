@@ -47,7 +47,7 @@
       time: (mode === 'pve' && +cur.time === 0) ? 0 : clamp(cur.time, 60, mode === 'pve' ? 7200 : 1800, MODE_DEF[mode].time),
       bots: team ? clamp(cur.bots, 0, 20, 5) : 0,
       hills: mode === 'koth' ? clamp(cur.hills, 1, 5, 1) : 0,
-      ch: mode === 'pve' ? clamp(cur.ch, 0, 10, 0) : 0, // >0: server PvE chung
+      ch: mode !== 'br' ? clamp(cur.ch, 0, 10, 0) : 0, // >0: server chung (mọi chế độ)
       max: clamp(cur.max, mode === 'pve' ? 1 : 2, 10, 10),
       pub: !!cur.pub, fair: !!cur.fair
     };
@@ -266,12 +266,13 @@
           const e = joinChecked(c, t.room); if (e) send(c, { t: 'err', m: e });
           break;
         }
-        case 'quickpve': { // chơi PvE ngay: rơi ngẫu nhiên vào 1 trong N server chung
+        case 'quickch': case 'quickpve': { // vào server chung: rơi ngẫu nhiên vào 1 trong N server của chế độ đó
+          const md = ['pve', 'god', 'team', 'koth'].includes(m.mode) ? m.mode : 'pve';
           setName(c, m.name); if (m.tk) c.tk = String(m.tk).slice(0, 40);
           const ch = 1 + Math.floor(Math.random() * pveCh()); let t = null;
-          for (const x of rooms.values()) if (x.cfg.mode === 'pve' && x.cfg.ch === ch && x.cfg.pub && x.state !== 'ended' && !isFull(x) && (!t || x.players.size > t.players.size)) t = x;
+          for (const x of rooms.values()) if ((x.cfg.god ? 'god' : x.cfg.mode) === md && x.cfg.ch === ch && x.cfg.pub && x.state !== 'ended' && !isFull(x) && (!t || x.players.size > t.players.size)) t = x;
           if (t) { const e = joinChecked(c, t); if (e) send(c, { t: 'err', m: e }); else joinRoom(c, t); }
-          else createRoom(c, { mode: 'pve', ch, pub: true, max: 10, theme: m.theme });
+          else createRoom(c, { mode: md, ch, pub: true, max: 10, theme: m.theme });
           break;
         }
         case 'setch': if (c.uadmin) { opt.pveCh = clamp(m.n, 1, 10, 3); send(c, { t: 'pvech', n: pveCh() }); } break;

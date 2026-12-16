@@ -269,6 +269,17 @@
     D.gems -= cost; D.chests[t] += n; save(); try { menuInfo() } catch (e) { } return '';
   }
 
+  const _edraw = Enemy.prototype.draw;
+  Enemy.prototype.draw = function () {
+    _edraw.apply(this, arguments);
+    try {
+      const sk = this.skin && SKID[this.skin]; if (!sk || this.dead) return;
+      const x = this.x - camX, y = this.y - camY, R = this.r || 30; ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = Math.round(R * 1.55) + 'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; ctx.fillText(sk.e, x, y + R * .06);
+      if (sk.m === 'orbit' && sk.o) { ctx.font = Math.round(R * .55) + 'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; for (let i = 0; i < 3; i++) { const a = frame / 40 + i * 2.094; ctx.fillText(sk.o, x + Math.cos(a) * R * 1.45, y + Math.sin(a) * R * 1.45) } }
+      ctx.restore();
+    } catch (e) { }
+  };
   /* ===================== 8. VẼ SKIN LÊN XE CỦA NGƯỜI CHƠI ===================== */
   const _pdraw = P.prototype.draw;
   P.prototype.draw = function () {

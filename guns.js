@@ -61,4 +61,12 @@
   }
   const _bm = bmHit;
   bmHit = function () { if (running) step(); return _bm.apply(this, arguments) };
+  // Giá xe: mỗi xe một giá riêng (đắt hơn, xếp theo sức mạnh trong cùng bậc); Hacker là xe đắt nhất: 1 tỷ gems
+  const by = {};
+  Object.keys(S).forEach(k => { const s = S[k]; if (k === 'basic' || s.price != null || /^shop_/.test(k) || !PRICE[s.tier]) return; (by[s.tier] = by[s.tier] || []).push(k) });
+  Object.keys(by).forEach(t => {
+    const pw = k => (S[k].hp || 1) * (S[k].dmg || 1) * (S[k].speed || 1) / (S[k].reload || 10), ks = by[t].sort((a, b) => pw(a) - pw(b));
+    ks.forEach((k, i) => { S[k].price = Math.round(PRICE[t] * 4 * (.8 + .9 * i / Math.max(1, ks.length - 1)) / 100) * 100 });
+  });
+  if (S.hacker) S.hacker.price = 1e9;
 })();

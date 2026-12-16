@@ -984,10 +984,12 @@ function wReward(s){let msg='';
   else{D.owned.push(k);msg='🎉 Xe tăng <b style="color:'+sp.color+'">'+sp.name+'</b> ('+sp.tier+') <button class="gold" onclick="equip(\''+k+'\')">TRANG BỊ</button>'}}
  save();$('wres').innerHTML=msg;$('wtk').textContent=D.spins;$('wspin').disabled=!(D.spins>0);$('shopG').textContent='💎 '+D.gems}
 function togQ(){const o=$('qpanel');o.classList.toggle('hidden');if(!o.classList.contains('hidden'))renderQ();else menuInfo()}
-function renderShop(){$('shopG').textContent='💎 '+D.gems;let h='';const nz=t=>String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d'),TT={c:'C',b:'B',a:'A',s:'S',ss:'SS',sss:'SSS',ssss:'SSSS',sssss:'SSSSS',mythic:'MYTHIC',ultra:'ULTRA',hyper:'HYPER'},qs=nz($('shopQ')?$('shopQ').value:'').split(/\s+/).filter(Boolean);let shown=0,total=0;
+function renderShop(){$('shopG').textContent='💎 '+D.gems;let h='';const nz=t=>String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d'),TT={c:'C',b:'B',a:'A',s:'S',ss:'SS',sss:'SSS',ssss:'SSSS',sssss:'SSSSS',mythic:'MYTHIC',ultra:'ULTRA',hyper:'HYPER'},qs=nz($('shopQ')?$('shopQ').value:'').split(/\s+/).filter(Boolean);let shown=0,total=0,ho=[],hn=[];
  for(const k in S){const s=S[k];if(k==='basic'||s.tier==='ADMIN'||(s.rot&&!D.owned.includes(k))||(s.hidden&&!D.owned.includes(k)))continue;total++;const hay=nz(s.name+' '+k+' '+s.tier+' tier '+s.desc);if(!qs.every(w=>w==='tier'||(TT[w]?s.tier===TT[w]:hay.includes(w))))continue;shown++;const own=D.owned.includes(k),eq=D.type===k;
-  h+=`<div class="card" style="border-color:${s.color}"><canvas width="90" height="70" data-k="${k}"></canvas><b style="color:${s.color}">${s.name} <span class="mu">Tier ${s.tier}</span></b><span>${s.desc}</span><span class="mu">HP ${s.hp} · Tốc độ ${s.speed} · Dmg ${s.dmg}</span>`+
-  (own?`<button onclick="equip('${k}')" ${eq?'disabled':''}>${eq?'ĐANG DÙNG':'TRANG BỊ'}</button>`:`<button class="gold" onclick="buy('${k}')">💎 ${s.price!=null?s.price:PRICE[s.tier]}</button>`)+`</div>`}
+  const card=`<div class="card" style="border-color:${s.color}"><canvas width="90" height="70" data-k="${k}"></canvas><b style="color:${s.color}">${s.name} <span class="mu">Tier ${s.tier}</span></b><span>${s.desc}</span><span class="mu">HP ${s.hp} · Tốc độ ${s.speed} · Dmg ${s.dmg}</span>`+
+  (own?`<button onclick="equip('${k}')" ${eq?'disabled':''}>${eq?'ĐANG DÙNG':'TRANG BỊ'}</button>`:`<button class="gold" onclick="buy('${k}')">💎 ${(s.price!=null?s.price:PRICE[s.tier]).toLocaleString('vi-VN')}</button>`)+`</div>`;(own?ho:hn).push(card)}
+const hd=t=>'<h3 style="grid-column:1/-1;margin:10px 0 2px;color:#fbbf24">'+t+'</h3>';
+ h=(hn.length?hd('🛒 XE TĂNG CHƯA MUA ('+hn.length+')')+hn.join(''):'')+(ho.length?hd('✅ XE TĂNG ĐÃ SỞ HỮU ('+ho.length+')')+ho.join(''):'');
  if(!shown)h='<div class="mu" style="grid-column:1/-1">Không tìm thấy xe nào phù hợp.</div>';$('shopN').textContent='Hiển thị '+shown+'/'+total+' xe';$('shopC').innerHTML=h;pv($('shopC'));
  $('shopT').innerHTML=Object.keys(ST).map(k=>{const c=D.cap[k],p=c*15;return`<div class="card"><b>${ST[k]}</b><span class="mu">Giới hạn: ${c}/20</span><button class="gold" ${c>=20||D.gems<p?'disabled':''} onclick="buyCap('${k}')">${c>=20?'TỐI ĐA':'💎 '+p}</button></div>`}).join('')}
 function buy(k){if(S[k].rot)return;const p=(S[k].price!=null?S[k].price:PRICE[S[k].tier]);if(D.gems>=p&&!D.owned.includes(k)){D.gems-=p;D.owned.push(k);equip(k)}}
@@ -1005,7 +1007,7 @@ function grid(){const g=60;ctx.strokeStyle='rgba(30,41,59,.5)';ctx.lineWidth=1;c
  for(let y=Math.floor(camY/g)*g;y<camY+cv.height+g;y+=g){ctx.moveTo(0,y-camY);ctx.lineTo(cv.width,y-camY)}ctx.stroke();ctx.strokeStyle='#ef4444';ctx.lineWidth=8;ctx.strokeRect(-camX,-camY,MAP,MAP)}
 // ---- Vòng lặp ----
 function loop(){if(!running)return;requestAnimationFrame(loop);
- camX=SIM?cx-cv.width/2:player.x-cv.width/2;camY=SIM?cy-cv.height/2:player.y-cv.height/2;ctx.fillStyle='#090d16';ctx.fillRect(0,0,cv.width,cv.height);grid();drawWalls();drawZones();
+ camX=(window.TWE_CAM?TWE_CAM.x:SIM?cx:player.x)-cv.width/2;camY=(window.TWE_CAM?TWE_CAM.y:SIM?cy:player.y)-cv.height/2;ctx.fillStyle='#090d16';ctx.fillRect(0,0,cv.width,cv.height);grid();drawWalls();drawZones();
  for(let sp=0;sp<(SIM?simSpeed:1);sp++){if(sp>0)traps.forEach(t=>t.exp-=16.7);if(!paused()){frame++;if(frame%60===0)qStat('secs',1);while(shapes.length<shapeCap())shapes.push(new Shape());
   if(mode==='pve'&&enemies.length<Math.round((WATCH?30:16)*(MAP>4000?1.75:1))&&++spawnT>(WATCH?20:60)){enemies.push(new Enemy());spawnT=0}
   if(SIM)simCam();else{player.update();pushOut(player,24)}enemies.forEach(e=>{e.update();pushOut(e,e.r)});traps.forEach(t=>{const ox=t.x,oy=t.y;t.x+=t.vx;t.y+=t.vy;if(hitWall(t.x,t.y,t.r)){t.x=ox;t.y=oy;t.vx=t.vy=0}t.vx*=.93;t.vy*=.93});updMinions();if(player.inv>0)player.inv--;pvpTick();proj.forEach(p=>{if(p.bm){bmStep(p);return}p.x+=p.vx;p.y+=p.vy;p.life-=1/((p.own&&p.own.rmul)||1);if(p.life<=0||hitWall(p.x,p.y,p.r))p.dead=true});fx.forEach(f=>f.update());collisions();fx=fx.filter(f=>f.life>0);if(fx.length>900)fx.splice(0,fx.length-900);if(proj.length>1800)proj.splice(0,proj.length-1800);if(frame%300===0)save()}else traps.forEach(t=>t.exp+=16.7)}
@@ -1069,7 +1071,7 @@ Object.assign(LEN,{x:52,v:52,e:58,a:54,q:62});
 Object.assign(BC,{x:'#f472b6',v:'#a78bfa',e:'#67e8f9',a:'#fb923c',q:'#ef4444'});
 /* ===== DRONE: chỉ có Nòng thường; các súng khác phải MUA bằng gems (lưu trong D.dguns) ===== */
 Object.assign(DGUN,{s:'Pháo quả cầu tuyết (chỉ từ rương Noel)',j:'Móc kéo',o:'Hố đen',w:'Nảy tường'});
-const DGP={j:4000,o:6000,w:3000,m:300,g:500,h:600,t:700,k:800,f:1200,z:1200,r:1500,b:1500,x:2000,v:2500,e:3000,a:3500,gatl:5000,mini:6000,rota:7000,chai:8000};
+const DGP={j:10000,o:15000,w:7500,m:750,g:1250,h:1500,t:1750,k:2000,f:3000,z:3000,r:3750,b:3750,x:5000,v:6250,e:7500,a:8750,gatl:12500,mini:15000,rota:17500,chai:20000};
 function dOwn(k){return k==='n'||window.TWE_ADMINALL===true||(D.dguns||[]).includes(k)}
 function dBuyGun(k){const p=DGP[k];if(p==null||dOwn(k))return;if(D.gems<p){alert('Không đủ gems (cần '+p+' 💎)');return}D.gems-=p;if(!Array.isArray(D.dguns))D.dguns=[];D.dguns.push(k);dSave();dRender()}
 function dShopHtml(){
