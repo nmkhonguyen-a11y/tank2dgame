@@ -435,7 +435,7 @@
   const close = () => { T = null; const b = $$('twTR'); if (b) b.style.display = 'none' };
   const sys = m => { if (T) { T.log.push({ sys: 1, m }); sub() } };
   window.TWE_TRADE = {
-    invite(id) { net({ t: 'tinv', to: String(id) }); N.push({ key: 'tsent', ic: '⏳', html: 'Đã gửi lời mời trao đổi tới <b>#' + esc2(id) + '</b>, chờ đối phương đồng ý…', ttl: 60000 }) },
+    invite(id) { net({ t: 'tinv', to: String(id) }); flash('⏳ Đã gửi lời mời trao đổi, chờ đối phương trả lời…') },
     pick() {
       if (!T) return; const g = Math.max(0, Math.min(Math.floor(D.gems || 0), Math.floor(+($$('twTRg').value) || 0)));
       const sel = c => [...document.querySelectorAll('.' + c + ':checked')].map(x => x.value).slice(0, 5);
@@ -447,11 +447,11 @@
   };
   Object.assign(window.TWE_H = window.TWE_H || {}, {
     tinv(m) { N.push({ key: 'tinv:' + m.tid, ic: '🤝', html: '<b>' + esc2(m.name) + '</b> muốn trao đổi trực tiếp với bạn', ttl: 60000, acts: [{ t: '✅ Đồng ý', bg: '#16a34a', fn: () => net({ t: 'tres', tid: m.tid, ok: true }) }, { t: '❌ Từ chối', bg: '#dc2626', fn: () => net({ t: 'tres', tid: m.tid, ok: false }) }] }) },
-    topen(m) { N.drop('tinv'); N.drop('tsent'); T = { tid: m.tid, who: m.who, mine: { gems: 0, tanks: [], guns: [] }, theirs: { gems: 0, tanks: [], guns: [] }, myok: false, theirok: false, log: [{ sys: 1, m: 'Bắt đầu trao đổi. Chọn đồ bạn cho; hai bên cùng bấm ĐỒNG Ý thì máy chủ sẽ đổi.' }] }; draw() },
+    topen(m) { N.drop('tinv'); T = { tid: m.tid, who: m.who, mine: { gems: 0, tanks: [], guns: [] }, theirs: { gems: 0, tanks: [], guns: [] }, myok: false, theirok: false, log: [{ sys: 1, m: 'Bắt đầu trao đổi. Chọn đồ bạn cho; hai bên cùng bấm ĐỒNG Ý thì máy chủ sẽ đổi.' }] }; draw() },
     tstate(m) { if (!T || T.tid !== m.tid) return; T.theirs = m.theirs; T.myok = m.myok; T.theirok = m.theirok; sub() },
     tchat(m) { if (!T || T.tid !== m.tid) return; T.log.push({ from: m.from, m: m.m, me: m.from === (TWE_ACCOUNT.user || {}).username }); sub() },
-    tmsg(m) { if (T) sys(m.m); else { N.push({ ic: '🤝', html: esc2(m.m), ttl: 600000 }); flash(m.m) } },
-    tend(m) { close(); N.drop('tinv'); N.drop('tsent'); N.push({ ic: '🤝', html: esc2(m.why || 'Giao dịch đã kết thúc'), ttl: 600000 }); flash(m.why || 'Giao dịch đã kết thúc') },
+    tmsg(m) { if (T) sys(m.m); else flash(m.m) },
+    tend(m) { close(); N.drop('tinv'); N.push({ ic: '🤝', html: esc2(m.why || 'Giao dịch đã kết thúc'), ttl: 600000 }); flash(m.why || 'Giao dịch đã kết thúc') },
     tdone(m) {
       if (!T || T.tid !== m.tid) return; const g = m.gave || {}, r = m.got || {};
       D.gems = Math.max(0, (D.gems || 0) - (g.gems || 0) + (r.gems || 0));
