@@ -179,6 +179,7 @@
     return '<div style="display:flex;justify-content:space-between"><b style="color:#f59e0b">🎮 CÔNG CỤ ADMIN</b><a href="#" onclick="TWE_ADMIN.tools(false);return false" style="color:#f87171">✕ Đóng</a></div>' +
       '<div>' + tg('noclip', '🕊️ Bay/xuyên tường') + tg('god', '🛡️ Bất tử') + tg('invisible', '👻 Tàng hình') + tg('hitbox', '🔲 Khung va chạm') + tg('infGems', '💎 Vô hạn gems') + tg('infExp', '⭐ Vô hạn EXP') + tg('night', '🌙 Đêm') + tg('rain', '🌧️ Mưa') + tg('snow', '❄️ Tuyết') + tg('storm', '⛈️ Bão') + tg('freezeAll', '🧊 Đóng băng quái') + tg('dark', '🕶️ Bóng tối') + tg('darkNpc', '🤖 NPC cũng bị tối') + tg('infAmmo', '🔫 Vô hạn đạn') + '<button style="background:#b45309" onclick="TWE_ADM_UI.all()">♾️ VÔ HẠN TẤT CẢ</button></div>' +
       '<div>Tầm nhìn bóng tối <input id="adDr" type="number" value="' + ADM.darkR + '" style="width:70px"> <button onclick="TWE_ADM_UI.darkR()">ÁP DỤNG</button></div>' +
+      '<hr style="border-color:#334155"><b>🤖 NPC cùng lệnh với người chơi</b><div>Áp dụng chỉ số cho: <select id="adSc"><option value="me">🧍 Bản thân</option><option value="npc">🤖 NPC</option><option value="all">👥 Tất cả (NPC + người chơi online)</option></select> <button class="' + (ADM.npc.god ? 'on' : '') + '" onclick="TWE_ADM_UI.npcGod()">🤖 NPC bất tử</button></div>' +
       '<hr style="border-color:#334155"><b>⚙️ Chỉ số</b><div>Tốc độ ×<input id="adS" type="number" step="0.5" value="' + ADM.speed + '"> Sát thương ×<input id="adD" type="number" step="0.5" value="' + ADM.dmg + '"> Tốc bắn ×<input id="adR" type="number" step="0.5" value="' + ADM.rate + '"> <button onclick="TWE_ADM_UI.stats()">ÁP DỤNG</button></div>' +
       '<div><button onclick="TWE_ADM_UI.lv(10)">+10 cấp</button><button onclick="TWE_ADM_UI.lv(100)">+100 cấp</button><button onclick="TWE_ADM_UI.lv(1000)">+1000 cấp</button><button onclick="TWE_ADM_UI.maxst()">Tối đa chỉ số</button><button onclick="TWE_ADM_UI.heal()">Hồi máu</button></div>' +
       '<hr style="border-color:#334155"><b>📍 Dịch chuyển</b><div>X<input id="adX" type="number" value="' + (live() ? Math.round(player.x) : 0) + '"> Y<input id="adY" type="number" value="' + (live() ? Math.round(player.y) : 0) + '"> <button onclick="TWE_ADM_UI.tp()">ĐI</button><button onclick="TWE_ADM_UI.center()">Giữa bản đồ</button></div>' +
@@ -346,8 +347,19 @@
     q = String(q || '').toLowerCase(); if (!q) return null; if (q === 'me' || q === 'tôi') return player;
     let best = null; enemies.forEach(e => { if (e.dead) return; const n = String(e.label || e.nm || e.name || '').toLowerCase(); if (!n) return; if (n === q) best = e; else if (!best && n.includes(q)) best = e }); return best;
   };
+  function npcAll(c, a) { // áp lệnh lên mọi NPC/bot do máy này điều khiển (người chơi online vẫn đi qua máy chủ)
+    let n = 0; const s = Math.max(1, Math.min(60, +a[1] || 8));
+    enemies.forEach(e => { if (e.net || e.dead) return; n++; if (c === 'freeze') { e.frz = s * 60; e.stun = s * 60 } else if (c === 'heal') e.hp = e.maxHp; else hurtEnemy(e, c === 'kill' ? 1e12 : Math.max(1, e.maxHp * .2), player) });
+    return n;
+  }
   function slash(c, a) {
     const name = a.join(' ');
+    if (/^(all|\*|npc)$/i.test(a[0] || '') && ['freeze', 'kill', 'slap', 'heal'].includes(c)) { // /freeze|kill|slap|heal [all|npc]: NPC và người chơi cùng bị ảnh hưởng
+      const n = live() ? npcAll(c, a) : 0, only = /^npc$/i.test(a[0]);
+      if (c === 'heal' && !only) U.heal();
+      log('🤖 /' + c + ' ' + a[0] + ': ' + n + ' NPC' + (only ? '' : (ALLC.includes(c) ? ' + toàn bộ tài khoản online' : ' + bản thân')));
+      if (only || !ALLC.includes(c)) return;
+    }
     if (/^(all|\*)$/i.test(a[0] || '') && ALLC.includes(c)) return runAll(c, a.slice(1));
     switch (c) {
       case 'announce': case 'say': if (!name) return log('Dùng: /announce [nội dung]'); return asrv(async () => { await A('/api/admin/announce', { m: name }); log('📢 Đã gửi thông báo tới mọi người') });
@@ -362,6 +374,7 @@
       }
       case 'freeze': {
         if (!a[0]) return log('Dùng: /freeze [tên] [giây] (không có tên: bật/tắt đóng băng quái)'); const s = Math.max(1, Math.min(60, +a[1] || 8));
+        const en = live() ? findEnt(a[0]) : null; if (en && !en.net && en !== player) { en.frz = s * 60; en.stun = s * 60; return log('🧊 Đã đóng băng NPC ' + (en.label || en.nm) + ' ' + s + ' giây') }
         return asrv(async () => { const u = await findAcc(a[0]); if (!u) return log('Không thấy tài khoản ' + a[0]); await A('/api/admin/cmd', { aid: u.id, cmd: 'freeze', ms: s * 1000 }); log('🧊 Đã đóng băng ' + u.username + ' ' + s + ' giây') });
       }
       case 'slap': case 'kill': {
@@ -605,7 +618,14 @@
   const U = window.TWE_ADM_UI = {
     tog(k) { ADM[k] = !ADM[k]; if (k === 'noclip') log('Xuyên tường: ' + (ADM.noclip ? 'BẬT' : 'TẮT')); refreshBox() },
     all() { const on = !(ADM.god && ADM.infGems && ADM.infExp); ADM.god = ADM.infGems = ADM.infExp = on; if (on) { ADM.speed = Math.max(ADM.speed, 2) } refreshBox(); log(on ? '♾️ Đã bật VÔ HẠN: bất tử, gems, EXP' : 'Đã tắt vô hạn') },
-    stats() { ADM.speed = +val('adS') || 1; ADM.dmg = +val('adD') || 1; ADM.rate = +val('adR') || 1; if (live()) { try { player.recalc() } catch (e) { } } log('Đã áp dụng chỉ số') },
+    npcGod() { npcFx('god', []) },
+    stats() {
+      const sc = val('adSc') || 'me', S0 = +val('adS') || 1, D0 = +val('adD') || 1, R0 = +val('adR') || 1;
+      if (sc !== 'npc') { ADM.speed = S0; ADM.dmg = D0; ADM.rate = R0; if (live()) { try { player.recalc() } catch (e) { } } }
+      if (sc !== 'me') { ADM.npc.speed = S0; ADM.npc.dmg = D0; ADM.npc.rate = R0; }
+      if (sc === 'all') { try { fxAll('speed', [String(S0)]); fxAll('dmg', [String(D0)]); fxAll('rate', [String(R0)]) } catch (e) { } }
+      log('Đã áp dụng chỉ số cho: ' + ({ me: 'bản thân', npc: 'NPC', all: 'tất cả (NPC + người chơi online)' }[sc]));
+    },
     lv(n) { if (live()) player.addLevels(n); else log('Cần đang trong trận') },
     maxst() { if (!live()) return log('Cần đang trong trận'); for (const k in player.st) player.st[k] = player.cap[k] || player.st[k]; player.recalc(); player.hp = player.maxHp; log('Đã tối đa chỉ số') },
     heal() { if (live()) player.hp = player.maxHp },
@@ -631,11 +651,13 @@
       let line = inp.value.trim(); inp.value = ''; if (!line) return; log('> ' + line); line = line.replace(/^\/+/, ''); if (!line) return;
       const [c, ...a] = line.split(/\s+/), n = +a[0];
       try {
+        { const cl = c.toLowerCase(), sc = (a[0] || '').toLowerCase(); // phạm vi: /speed npc 2 · /dmg all 3 · /god npc
+          if (['speed', 'dmg', 'rate', 'god'].includes(cl) && (sc === 'npc' || sc === 'all')) { const ok = npcFx(cl, a.slice(1)); if (sc === 'npc') { if (!ok) log('Lệnh này chưa hỗ trợ cho NPC'); return } } }
         if (/^(all|\*)$/i.test(a[0] || '') && ['gems', 'exp', 'level', 'max'].includes(c.toLowerCase())) { runAll(c.toLowerCase(), a.slice(1)); return }
         if (/^(all|\*)$/i.test(a[0] || '') && FXC.includes(c.toLowerCase())) { fxAll(c.toLowerCase(), a.slice(1)); return }
         switch (c.toLowerCase()) {
           case 'help': log('Công cụ: god noclip invis hitbox night rain snow storm freeze inf dark [R|off|npc] ammo | speed N | dmg N | rate N | gems N | exp N | level N | hp | max | spawn N | boss | killall | tank KEY | possess | brush add|del [cỡ] | undo | resetmap | inv | take KEY | deathwait [giây] | js CODE'); log('Lệnh /: /kick /ban /unban /mute /unmute /freeze [tên] · /slap /kill /spec /heal [tên] · /tp X Y · /tp [A] [B] · /goto /bring [tên] · /give [tên] KEY · /map small|big · /restart (/rr) · /bots N · /announce [nội dung]');
-          log('Hiệu ứng cho TẤT CẢ online: /dark all [R] [giây] · /night|rain|snow|storm|god|noclip|ammo|hitbox|npcfreeze all [off] [giây] · /speed|dmg|rate all N [giây] · /heal all · /kill all · /spawn all N · /boss all · /killnpc all · /clearfx');
+          log('Hiệu ứng cho TẤT CẢ online: /dark all [R] [giây] · /night|rain|snow|storm|god|noclip|ammo|hitbox|npcfreeze all [off] [giây] · /speed|dmg|rate|god [npc|all] N · /freeze|kill|slap|heal [npc|all] (npc = chỉ NPC, all = NPC + người chơi) · /heal all · /kill all · /spawn all N · /boss all · /killnpc all · /clearfx');
           log('Gửi tới TẤT CẢ online (qua server, thêm force để gửi mọi tài khoản): /kick|/freeze [giây]|/bring|/mute [phút]|/unmute|/ban [giờ]|/unban|/give KEY|/gems N|/exp N|/level N|/max  — thêm chữ all, vd: /kick all'); break;
           case 'god': U.tog('god'); break; case 'noclip': case 'fly': U.tog('noclip'); break; case 'invis': U.tog('invisible'); break; case 'hitbox': U.tog('hitbox'); break; case 'night': U.tog('night'); break; case 'rain': U.tog('rain'); break; case 'snow': U.tog('snow'); break; case 'storm': U.tog('storm'); break; case 'freeze': if (a.length) slash('freeze', a); else { U.tog('freezeAll'); log('Đóng băng quái: ' + (ADM.freezeAll ? 'BẬT' : 'TẮT')) } break;
           case 'dark': if (a[0] === 'npc') { ADM.darkNpc = !ADM.darkNpc; log('NPC cũng bị tối: ' + (ADM.darkNpc ? 'BẬT' : 'TẮT')); break } if (a[0] === 'off') ADM.dark = false; else { if (+a[0] >= 60) ADM.darkR = Math.round(+a[0]); ADM.dark = a[0] === undefined ? !ADM.dark : true } log('Bóng tối: ' + (ADM.dark ? 'BẬT (tầm nhìn ' + ADM.darkR + (ADM.darkNpc ? ', NPC cũng bị tối' : '') + ')' : 'TẮT')); break;
@@ -689,8 +711,17 @@
     if (ADM.brush && bscr && live()) { const s = ADM.brushSize, wx = bscr[0] + camX, wy = bscr[1] + camY, gx = Math.floor(wx / 40) * 40, gy = Math.floor(wy / 40) * 40; ctx.save(); ctx.lineWidth = 2; ctx.strokeStyle = ADM.brush === 'add' ? '#22c55e' : '#ef4444'; if (ADM.brush === 'add') ctx.strokeRect(gx - camX, gy - camY, s, s); else { ctx.beginPath(); ctx.arc(bscr[0], bscr[1], 14, 0, 7); ctx.stroke() } ctx.restore() }
     if (ADM.rain) { ctx.save(); ctx.strokeStyle = 'rgba(147,197,253,.55)'; ctx.lineWidth = 1; ctx.beginPath(); rain.forEach(r => { r.y += r.v * .02; r.x -= .004 * r.v; if (r.y > 1) { r.y = 0; r.x = Math.random() * 1.2 } if (r.x < 0) r.x += 1; const X = r.x * cv.width, Y = r.y * cv.height; ctx.moveTo(X, Y); ctx.lineTo(X - 5, Y + 16) }); ctx.stroke(); ctx.restore() }
   };
+  ADM.npc = { speed: 1, dmg: 1, rate: 1, god: false }; // hiệu ứng áp lên NPC/bot: dùng chung lệnh với người chơi (phạm vi: me | npc | all)
+  const _hpA = hurtPlayer; hurtPlayer = function (amt, src) { if (ADM.npc.dmg !== 1 && src && src !== player && !src.net && src.maxHp !== undefined) amt *= ADM.npc.dmg; return _hpA.call(this, amt, src) };
+  function npcFx(c, a) { const n = +a[0], N = ADM.npc; switch (c) {
+    case 'speed': N.speed = n || 1; log('🤖 Tốc độ NPC ×' + N.speed); break;
+    case 'dmg': N.dmg = n || 1; log('🤖 Sát thương NPC gây ra ×' + N.dmg); break;
+    case 'rate': N.rate = n || 1; log('🤖 Tốc bắn NPC ×' + N.rate); break;
+    case 'god': N.god = !N.god; log('🤖 NPC bất tử: ' + (N.god ? 'BẬT' : 'TẮT')); break;
+    default: return false } refreshBox(); return true; }
   function tick() {
     requestAnimationFrame(tick);
+    if (live()) { const N = ADM.npc; enemies.forEach(e => { if (e.net || e.dead) return; if (N.speed !== 1 || e._b !== undefined) { if (e._b === undefined) e._b = e.spd0 !== undefined ? e.spd0 : e.spd; e.spd = e._b * N.speed } if (N.rate !== 1 || e._rt !== undefined) { if (e._rt === undefined) e._rt = e.rt; e.rt = Math.max(2, e._rt / N.rate) } if (N.god) e.hp = e.maxHp }) }
     stormTick();
     if (!adx() || !live()) return;
     if (ADM.infGems && D.gems < 1e11) D.gems = 1e12;

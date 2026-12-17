@@ -911,7 +911,7 @@ function collisions(){clash();bmHit();
   if(!p.dead&&p.own!==player&&!ff(p.own,player)){const dx=p.x-player.x,dy=p.y-player.y,rr=24+p.r;if(dx*dx+dy*dy<rr*rr){if(p.spc==='freeze')player.frz=150;hurtPlayer(p.dmg,p.own);p.dead=true;boom(p.x,p.y)}}}
  proj=proj.filter(p=>!p.dead);traps=traps.filter(t=>!t.dead);minions=minions.filter(m=>!m.dead);enemies=enemies.filter(e=>!e.dead);shapes=shapes.filter(s=>!s.dead)}
 // ---- Nâng cấp / tiến hóa / cửa hàng ----
-function upgrade(k){if(player&&!T4&&player.pts>0&&player.st[k]<player.cap[k]){player.st[k]++;player.pts--;player.recalc();if(k==='maxHp')player.hp+=SF.hp;save()}}
+function upgrade(k){if(player&&(!T4||player.pvp)&&player.pts>0&&player.st[k]<player.cap[k]){player.st[k]++;player.pts--;player.recalc();if(k==='maxHp')player.hp+=SF.hp;save()}}
 function togStats(){$('stats').classList.toggle('hidden')}
 function renderStats(){$('stats').innerHTML=`<div class="row"><b style="color:#22d3ee">NÂNG CẤP</b><span style="color:#fbbf24">Điểm: ${player.pts}</span></div>`+Object.keys(ST).map((k,i)=>`<div class="row"><span><b style="color:#fbbf24">[${i+1}]</b> ${ST[k]}</span><span class="mu">${player.st[k]}/${player.cap[k]} <button onclick="upgrade('${k}')" style="padding:1px 9px">+</button></span></div>`).join('')}
 function togBk(){let p=$('bkp');const L=[['dm','Sát thương',.2,3],['rng','Tầm bắn',.3,3],['rc','Độ giật',0,3],['pel','Số viên',.25,3],['spr','Độ tỏa',.2,3]];
@@ -2261,6 +2261,6 @@ addEventListener('keydown',e=>{
 })();
 </script>
 <script src="hub.js"></script><script src="account.js"></script><script src="admin.js"></script>
-<script src="map.js"></script><script src="guns.js"></script><script src="quests.js"></script><script src="online.js"></script>
+<script src="map.js"></script><script src="features.js"></script><script src="online.js"></script>
 <script src="/net.js"></script>
 </body></html>

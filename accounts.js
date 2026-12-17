@@ -219,6 +219,41 @@ function create(opt) {
   function hasItems(save, it) { return save.gems >= (it.gems || 0) && (it.tanks || []).every(k => save.owned.includes(k)) && (it.guns || []).every(k => save.dguns.includes(k)); }
   function takeItems(save, it) { save.gems -= it.gems || 0; save.owned = save.owned.filter(k => !(it.tanks || []).includes(k)); save.dguns = save.dguns.filter(k => !(it.guns || []).includes(k)); if ((it.tanks || []).includes(save.type)) save.type = 'basic'; }
   function pushInbox(to, entry) { to.inbox = to.inbox || []; if (to.inbox.length >= 100) to.inbox.shift(); to.inbox.push(Object.assign({ gid: newGid(), t: Date.now() }, entry)); }
+  /* ---- Bảng xếp hạng tuần (hạ địch + điểm Vua đồi), thưởng cho top 3 mỗi tuần qua hộp thư ---- */
+  const weekKey = () => Math.floor((Date.now() + 7 * 3600e3 - 4 * 86400e3) / (7 * 86400e3));
+  const weekEnd = k => (k + 1) * 7 * 86400e3 + 4 * 86400e3 - 7 * 3600e3;
+  function weekly() {
+    const m = db.meta; if (!m.weekly) m.weekly = { k: weekKey(), kills: {}, koth: {} };
+    if (m.weekly.k !== weekKey()) {
+      const R = { kills: [[3000000, 'o'], [1000000, ''], [500000, '']], koth: [[2000000, 'w'], [800000, ''], [400000, '']] };
+      Object.keys(R).forEach(kind => Object.entries(m.weekly[kind]).sort((x, y) => y[1] - x[1]).slice(0, 3).forEach(([aid, n], i) => {
+        const u = db.accounts[aid]; if (!u) return; const [g, gun] = R[kind][i];
+        pushInbox(u, { kind: 'bundle', items: { gems: g, tanks: [], guns: gun ? [gun] : [] }, from: '0', fromName: 'Hệ thống', note: 'Thưởng BXH tuần · hạng ' + (i + 1) + ' ' + (kind === 'kills' ? 'hạ địch' : 'Vua đồi') });
+        mark(aid);
+      }));
+      m.weekly = { k: weekKey(), kills: {}, koth: {} }; mark();
+    }
+    return m.weekly;
+  }
+  let wN = 0;
+  function weeklyAdd(aid, kind, n) { if (!aid || !db || !db.accounts[aid]) return; const w = weekly(); w[kind][aid] = (w[kind][aid] || 0) + (n || 1); if (++wN % 20 === 0) mark(); }
+  function weeklyTop() {
+    const w = weekly(), top = o => Object.entries(o).sort((x, y) => y[1] - x[1]).slice(0, 10).map(([id, n]) => ({ id, name: (db.accounts[id] || {}).username || id, n }));
+    return { kills: top(w.kills), koth: top(w.koth), left: Math.max(0, weekEnd(w.k) - Date.now()) };
+  }
+  /* ---- Trao đổi trực tiếp giữa 2 người đang online: kiểm tra cả hai bên rồi đổi đồ cùng lúc ---- */
+  function liveTrade(aidA, aidB, offA, offB) {
+    const A = db.accounts[aidA], B = db.accounts[aidB]; if (!A || !B || A === B) return { ok: false, err: 'Tài khoản không hợp lệ' };
+    const oa = cleanItems(offA), ob = cleanItems(offB); if (itemsEmpty(oa) && itemsEmpty(ob)) return { ok: false, err: 'Chưa có vật phẩm nào để trao đổi' };
+    const sa = sanitizeSave(A.save), sb = sanitizeSave(B.save); if (!sa || !sb) return { ok: false, err: 'Dữ liệu lưu không hợp lệ' };
+    if (!hasItems(sa, oa)) return { ok: false, err: A.username + ' không còn đủ vật phẩm đã đưa ra' };
+    if (!hasItems(sb, ob)) return { ok: false, err: B.username + ' không còn đủ vật phẩm đã đưa ra' };
+    if (oa.tanks.some(k => sb.owned.includes(k)) || oa.guns.some(k => sb.dguns.includes(k))) return { ok: false, err: B.username + ' đã có vật phẩm mà ' + A.username + ' đưa' };
+    if (ob.tanks.some(k => sa.owned.includes(k)) || ob.guns.some(k => sa.dguns.includes(k))) return { ok: false, err: A.username + ' đã có vật phẩm mà ' + B.username + ' đưa' };
+    takeItems(sa, oa); takeItems(sb, ob); addItems(sa, ob); addItems(sb, oa);
+    A.save = sa; B.save = sb; A.rev++; B.rev++; mark(A.id); mark(B.id);
+    return { ok: true, a: { rev: A.rev }, b: { rev: B.rev } };
+  }
   function sweepTrades() {
     const now = Date.now(); let ch = false;
     Object.values(db.meta.trades).forEach(t => {
@@ -260,6 +295,7 @@ function create(opt) {
     const route = url.split('?')[0], query = url.includes('?') ? url.slice(url.indexOf('?') + 1) : '', lite = /(^|&)lite=1/.test(query);
     if (route === '/api/status') return send(res, 200, { ok: true, ready, accounts: Object.keys(db.accounts).length, storage: store.kind, persistent: store.persistent, error: loadErr || undefined, saveError: saveErr || undefined });
     if (!ready) return fail(res, 503, 'Kho dữ liệu tài khoản chưa sẵn sàng, thử lại sau ít giây');
+    if (route === '/api/weekly') return send(res, 200, Object.assign({ ok: true }, weeklyTop()));
     if (route === '/api/shop' && req.method === 'GET') return send(res, 200, { ok: true, shop: shopList() }); // công khai: ai cũng xem được cửa hàng
     let b = {};
     if (req.method === 'POST') { try { b = await body(req); } catch (e) { return fail(res, 400, e.message === 'big' ? 'Dữ liệu quá lớn' : 'Dữ liệu không hợp lệ'); } }
@@ -569,7 +605,7 @@ function create(opt) {
     return { id: a.id, username: a.username, admin: isAdmin(a) };
   }
 
-  return { handle, flushNow, verify, isMuted: id => muted(db.accounts[id]), ready: () => initP, status: () => ({ ready, accounts: Object.keys(db.accounts).length, storage: store.kind }), _db: () => db };
+  return { liveTrade, weeklyAdd, weeklyTop, handle, flushNow, verify, isMuted: id => muted(db.accounts[id]), ready: () => initP, status: () => ({ ready, accounts: Object.keys(db.accounts).length, storage: store.kind }), _db: () => db };
 }
 
 module.exports = { create, sanitizeSave, makeDocx, PRETTY_ADMIN_IDS };

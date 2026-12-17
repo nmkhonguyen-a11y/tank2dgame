@@ -212,7 +212,7 @@
         (p ? '<div class="acg">→ <b style="color:#4ade80">' + esc(p.username) + '</b> (#' + p.id + ')' + (p.admin ? ' <span style="color:#fbbf24">QUẢN TRỊ</span>' : '') + '<span class="mu" style="font-size:11px"> · ' + p.tanks.length + ' xe · ' + p.guns.length + ' súng drone</span></div>' +
           '<div style="display:flex;gap:8px;flex-wrap:wrap"><div style="flex:1;min-width:240px"><b style="color:#fbbf24">BẠN ĐƯA</b><input id="tOg" type="number" min="0" placeholder="💎 gems"><select id="tOt"><option value="">🚗 (không đưa xe)</option>' + mine.map(k => '<option value="' + k + '">' + esc(tkName(k)) + '</option>').join('') + '</select><select id="tOu"><option value="">🔫 (không đưa súng drone)</option>' + mg.map(k => '<option value="' + k + '">' + esc(gunName(k)) + '</option>').join('') + '</select></div>' +
           '<div style="flex:1;min-width:240px"><b style="color:#38bdf8">BẠN MUỐN LẤY</b><input id="tWg" type="number" min="0" placeholder="💎 gems"><select id="tWt"><option value="">🚗 (không lấy xe)</option>' + p.tanks.map(k => '<option value="' + k + '">' + esc(tkName(k)) + '</option>').join('') + '</select><select id="tWu"><option value="">🔫 (không lấy súng drone)</option>' + p.guns.map(k => '<option value="' + k + '">' + esc(gunName(k)) + '</option>').join('') + '</select></div></div>' +
-          '<div style="text-align:center;margin-top:6px"><button style="background:#16a34a" onclick="TWE_ACCOUNT.tradeSend()">GỬI ĐỀ NGHỊ TRAO ĐỔI</button></div>' : '') + '</div>' +
+          '<div style="text-align:center;margin-top:6px"><button style="background:#16a34a" onclick="TWE_ACCOUNT.tradeSend()">GỬI ĐỀ NGHỊ TRAO ĐỔI</button> <button onclick="TWE_DM.open(\'' + p.id + '\')">💬 Chat</button> <button style="background:#0ea5e9" onclick="TWE_TRADE.invite(\'' + p.id + '\')">🤝 Trao đổi trực tiếp</button></div>' : '') + '</div>' +
         '<div class="pn"><b>📋 Giao dịch của bạn</b>' + (trades.length ? trades.map(tr).join('') : '<div class="mu">Chưa có giao dịch nào.</div>') + '</div>' + foot;
       return;
     }
@@ -250,6 +250,8 @@
   window.TWE_ACCOUNT = {
     get user() { return sess ? { id: sess.id, username: sess.username, admin: !!(me ? me.admin : sess.admin) } : null },
     get token() { return sess ? sess.token : '' },
+    async syncNow() { for (let i = 0; i < 20 && busy; i++) await new Promise(r => setTimeout(r, 150)); lastSent = ''; await upload(false) },
+    setRev(r) { if (sess && r) { sess.rev = r; persist() } },
     get isAdmin() { return !!(sess && (me ? me.admin : sess.admin)) },
     api, tkName, gunName, itemsText, consumePend,
     open(s) { ov.classList.remove('hidden'); if (s) sub = s; if (!msg && notice) { setMsg(notice, true); notice = '' } render(); if (sess) { refreshMe().then(() => render()).catch(() => { }); if (sub === 'trade') loadTrades().then(render) } },

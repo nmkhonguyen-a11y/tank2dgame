@@ -13,10 +13,10 @@ const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 const COUNTDOWN_MS = 5000, RESET_MS = 12000, MAX_FRAME = 256 * 1024;
 let hub, accounts; // hub (phòng/trận) và accounts (tài khoản) gọi lẫn nhau qua các hàm bên dưới
 accounts = require('./accounts.js').create({ hooks: { kick: id => hub.kickAid(id), announce: o => hub.broadcastAll(o), cmd: (id, o) => hub.sendToAid(id, o) } });
-hub = require('./hub.js').createHub({ pveCh: +process.env.PVE_CHANNELS || 3, verify: tok => accounts.verify(tok), isMuted: id => accounts.isMuted(id) });
+hub = require('./hub.js').createHub({ liveTrade: (a, b, x, y) => accounts.liveTrade(a, b, x, y), weeklyAdd: (a, k, n) => accounts.weeklyAdd(a, k, n), weeklyTop: () => accounts.weeklyTop(), pveCh: +process.env.PVE_CHANNELS || 3, verify: tok => accounts.verify(tok), isMuted: id => accounts.isMuted(id) });
 const rooms = hub.rooms, conns = hub.conns;
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8' };
-const STATIC_FILES = ['index.html', 'online.js', 'hub.js', 'account.js', 'admin.js', 'map.js', 'guns.js', 'quests.js', 'peerjs.min.js'];
+const STATIC_FILES = ['index.html', 'online.js', 'hub.js', 'account.js', 'admin.js', 'map.js', 'features.js', 'peerjs.min.js'];
 
 /* ---------------- HTTP ---------------- */
 const server = http.createServer((req, res) => {
