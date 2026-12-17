@@ -385,7 +385,7 @@
         case 'fd': if (r) ctfDrop(r, c, m.x, m.y); break;
         case 'fc': { if (!r || r.state !== 'playing' || !r.cfg.ctf) break; const f = r.carry && r.carry[c.id]; if (!f) break; const own = fl(r, c.team); if (own.c || !own.home) break; r.score[c.team] = (r.score[c.team] || 0) + 1; delete r.carry[c.id]; r.ctf[f] = { c: null, home: true }; bcast(r, { t: 'ctf', f, c: null, home: true, score: r.score }); checkWin(r); break; }
         case 'fr': { if (!r || !r.cfg.ctf) break; const s = fl(r, c.team); if (s.home || s.c) break; r.ctf[c.team] = { c: null, home: true }; bcast(r, { t: 'ctf', f: c.team, c: null, home: true }); break; }
-        case 'weekly': send(c, Object.assign({ t: 'weekly' }, opt.weeklyTop ? opt.weeklyTop() : { kills: [], koth: [], left: 0 })); break;
+        case 'weekly': send(c, Object.assign({ t: 'weekly' }, opt.weeklyTop ? opt.weeklyTop(c.aid) : { kills: [], lv: [], gems: [], left: 0 })); break;
         case 'dm': if (c.aid && !(opt.isMuted && opt.isMuted(c.aid))) sendToAid(String(m.to || ''), { t: 'dm', from: c.aid, name: c.name, m: String(m.m || '').slice(0, 200) }); break;
         case 'invite': if (c.aid && c.room) sendToAid(String(m.to || ''), { t: 'invite', from: c.aid, name: c.name, code: c.room.code }); break;
         case 'fonline': { const list = (Array.isArray(m.aids) ? m.aids : []).slice(0, 100).map(String); send(c, { t: 'fon', on: list.filter(a => aidIdx.has(a)).map(a => { const x = aidIdx.get(a), rr = x.room; return { a, name: x.name, room: rr && rr.cfg.pub ? rr.code : '', st: rr ? rr.state : '' }; }) }); break; }
