@@ -158,7 +158,6 @@
   function badge() {
     const b = document.getElementById('acBtn'); if (!b) return;
     const n = me && me.inbox ? me.inbox.length : 0, t = me ? me.tradesIn || 0 : 0;
-    try { window.TWE_NOTIF && TWE_NOTIF.inbox(n, t) } catch (e) { }
     b.innerHTML = sess ? '👤 ' + esc(sess.username) + ' <span style="opacity:.7">#' + sess.id + '</span>' + (n ? ' <b style="color:#fbbf24">🎁' + n + '</b>' : '') + (t ? ' <b style="color:#38bdf8">🔄' + t + '</b>' : '') : '👤 TÀI KHOẢN (đăng nhập)';
   }
 
@@ -206,13 +205,15 @@
       return;
     }
     if (sub === 'trade') {
-      const p = partner;
+      const p = partner, mine = myTanks(), mg = D.dguns || [];
       const tr = t => { const inn = t.to === sess.id, who = inn ? t.fromName + ' #' + t.from : t.toName + ' #' + t.to; return '<div class="acg" style="flex-wrap:wrap"><span style="flex:1;min-width:220px;font-size:13px">' + (inn ? '⬇️ <b>' + esc(who) + '</b> muốn đổi' : '⬆️ Bạn đề nghị <b>' + esc(who) + '</b>') + '<br>Đưa: ' + esc(itemsText(t.offer)) + '<br>Lấy: ' + esc(itemsText(t.want)) + '<br><span class="mu" style="font-size:11px">' + ({ pending: 'đang chờ', done: '✅ hoàn tất', cancelled: 'đã hủy', declined: 'bị từ chối', expired: 'hết hạn' }[t.st]) + ' · ' + new Date(t.t).toLocaleString() + '</span></span>' + (t.st === 'pending' ? (inn ? '<button style="background:#16a34a" onclick="TWE_ACCOUNT.tradeAccept(\'' + t.id + '\')">ĐỒNG Ý</button><button class="red" onclick="TWE_ACCOUNT.tradeCancel(\'' + t.id + '\')">TỪ CHỐI</button>' : '<button class="red" onclick="TWE_ACCOUNT.tradeCancel(\'' + t.id + '\')">HỦY</button>') : '') + '</div>' };
-      ov.innerHTML = head + '<div class="pn"><b>🔄 Trao đổi với người chơi khác</b><div class="mu" style="font-size:11px">Nhập ID người chơi rồi bấm 🤝 để gửi lời mời trao đổi trực tiếp (cả hai cùng online). Lời mời hiện ở 🔔 góc phải trên màn hình của họ.</div>' +
+      ov.innerHTML = head + '<div class="pn"><b>🔄 Trao đổi với người chơi khác</b><div class="mu" style="font-size:11px">Vật phẩm bạn đưa ra được giữ lại (ký quỹ) cho tới khi đối phương đồng ý, từ chối hoặc hết 48 giờ — rồi sẽ trả về hộp thư.</div>' +
         '<div style="display:flex;gap:6px"><input id="acTP" placeholder="🔍 Tìm ID người chơi để trao đổi" maxlength="12" inputmode="numeric" value="' + (p ? p.id : '') + '" onkeydown="event.stopPropagation();if(event.key===\'Enter\')TWE_ACCOUNT.tradeFind()"><button style="background:#0ea5e9;margin:3px 0" onclick="TWE_ACCOUNT.tradeFind()">TÌM</button></div>' +
         (p ? '<div class="acg">→ <b style="color:#4ade80">' + esc(p.username) + '</b> (#' + p.id + ')' + (p.admin ? ' <span style="color:#fbbf24">QUẢN TRỊ</span>' : '') + '<span class="mu" style="font-size:11px"> · ' + p.tanks.length + ' xe · ' + p.guns.length + ' súng drone</span></div>' +
-          '<div style="text-align:center;margin-top:6px"><button style="background:#0ea5e9" onclick="TWE_TRADE.invite(\'' + p.id + '\')">🤝 Mời trao đổi trực tiếp</button> <button onclick="TWE_DM.open(\'' + p.id + '\')">💬 Chat</button></div>' : '') + '</div>' +
-        (trades.length ? '<div class="pn"><b>📋 Giao dịch cũ còn lại</b>' + trades.map(tr).join('') + '</div>' : '') + foot;
+          '<div style="display:flex;gap:8px;flex-wrap:wrap"><div style="flex:1;min-width:240px"><b style="color:#fbbf24">BẠN ĐƯA</b><input id="tOg" type="number" min="0" placeholder="💎 gems"><select id="tOt"><option value="">🚗 (không đưa xe)</option>' + mine.map(k => '<option value="' + k + '">' + esc(tkName(k)) + '</option>').join('') + '</select><select id="tOu"><option value="">🔫 (không đưa súng drone)</option>' + mg.map(k => '<option value="' + k + '">' + esc(gunName(k)) + '</option>').join('') + '</select></div>' +
+          '<div style="flex:1;min-width:240px"><b style="color:#38bdf8">BẠN MUỐN LẤY</b><input id="tWg" type="number" min="0" placeholder="💎 gems"><select id="tWt"><option value="">🚗 (không lấy xe)</option>' + p.tanks.map(k => '<option value="' + k + '">' + esc(tkName(k)) + '</option>').join('') + '</select><select id="tWu"><option value="">🔫 (không lấy súng drone)</option>' + p.guns.map(k => '<option value="' + k + '">' + esc(gunName(k)) + '</option>').join('') + '</select></div></div>' +
+          '<div style="text-align:center;margin-top:6px"><button style="background:#16a34a" onclick="TWE_ACCOUNT.tradeSend()">GỬI ĐỀ NGHỊ TRAO ĐỔI</button> <button onclick="TWE_DM.open(\'' + p.id + '\')">💬 Chat</button> <button style="background:#0ea5e9" onclick="TWE_TRADE.invite(\'' + p.id + '\')">🤝 Trao đổi trực tiếp</button></div>' : '') + '</div>' +
+        '<div class="pn"><b>📋 Giao dịch của bạn</b>' + (trades.length ? trades.map(tr).join('') : '<div class="mu">Chưa có giao dịch nào.</div>') + '</div>' + foot;
       return;
     }
     const nd = (D.dguns || []).length;
@@ -310,6 +311,17 @@
       const id = need('acTP'); if (!/^\d+$/.test(id)) { setMsg('Nhập ID (chỉ gồm số)'); return render() }
       try { const r = await api('/api/lookup', 'POST', { id }); if (r.j.ok) { partner = r.j; if (id === sess.id) { partner = null; setMsg('Đó là ID của chính bạn') } else msg = '' } else { partner = null; setMsg(r.j.error) } } catch (e) { setMsg(e.message) }
       render();
+    },
+    async tradeSend() {
+      if (!partner) return;
+      const g = v => Math.max(0, Math.floor(+need(v) || 0)), arr = v => (need(v) ? [need(v)] : []);
+      const offer = { gems: g('tOg'), tanks: arr('tOt'), guns: arr('tOu') }, want = { gems: g('tWg'), tanks: arr('tWt'), guns: arr('tWu') };
+      if (!(offer.gems || offer.tanks.length || offer.guns.length) || !(want.gems || want.tanks.length || want.guns.length)) { setMsg('Mỗi bên phải có ít nhất 1 vật phẩm'); return render() }
+      if (!confirm('Gửi đề nghị cho ' + partner.username + ' (#' + partner.id + ')?\nBạn đưa: ' + itemsText(offer) + '\nBạn lấy: ' + itemsText(want) + '\n(Vật phẩm bạn đưa sẽ được giữ lại cho tới khi có kết quả.)')) return;
+      await guarded(async () => {
+        const r = await api('/api/trade/offer', 'POST', { rev: sess.rev, save: D, to: partner.id, offer, want });
+        if (r.j.ok) { applyInventory(r.j); await loadTrades(); await refreshMe(); setMsg('Đã gửi đề nghị. Chờ ' + partner.username + ' phản hồi.', true) } else handleErr(r);
+      });
     },
     async tradeAccept(id) {
       await guarded(async () => {

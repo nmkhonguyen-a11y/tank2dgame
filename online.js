@@ -32,7 +32,7 @@
     br: { ico: '💀', name: 'Sinh tồn thu hẹp (MỚI)', desc: 'Mỗi người một đội, chỉ có MỘT mạng. Vòng bo thu nhỏ dần, ở ngoài vòng sẽ mất máu. Người cuối cùng sống sót thắng.' }
   };
 
-  let watchMode = false, CTF = {}, bossT = 0, bossDmg = {}, dth = null, lastHurtBy = null, pveN = 3, autoStart = '', soloNext = false, ws = null, myId = null, room = null, view = 'home', status = '', rooms = [], ping = 0, chatLog = [];
+  let ctfCap = 0, watchMode = false, CTF = {}, bossT = 0, bossDmg = {}, dth = null, lastHurtBy = null, pveN = 3, autoStart = '', soloNext = false, ws = null, myId = null, room = null, view = 'home', status = '', rooms = [], ping = 0, chatLog = [];
   let ON = false, ready = false, MODE = 'team', cfgM = null, hostId = null, AUTH = false, myTeam = 'b', mySlot = 0, teamSize = {}, nPlayers = 1;
   let scoreT = {}, endAt = 0, aliveN = 0, lastAtk = null, stats = {}, names = {}, startTimer = null, endInfo = null, elimPlace = 0, lastSt = 0;
   const ghosts = new Map(), npcs = new Map(), shapeG = new Map(), reg = new Map(), shapeReg = new Map(), hitE = new Map(), hitS = new Map(), outL = [];
@@ -281,6 +281,7 @@
     frame = 0; lastAtk = null;
     m.players.forEach(p => { if (p.id !== myId && p.alive !== false) twGhost(p) });
     $('olFeed').innerHTML = ''; $('olHud').classList.remove('hidden'); ready = true; lastSt = 0; if (MODE === 'team' || MODE === 'koth') { const sp = $('stats'); sp && sp.classList.remove('hidden') }
+    try { TWE_Q.add('play'); if (MODE === 'pve') TWE_Q.add('pve'); else if (MODE === 'team' || MODE === 'koth') TWE_Q.add('team') } catch (e) { }
     text(player.x, player.y - 60, MODES[MODE].ico + ' ' + MODES[MODE].name.replace(' (MỚI)', ''), '#fbbf24');
   }
   function cleanup() {
@@ -293,6 +294,7 @@
   function elimMe() { elimPending = false; if (!ON) return; cleanup(); _toMenu(); view = 'elim'; show() }
   function onEnd(m) {
     const was = ON || startTimer; endInfo = m; scoreT = m.score || {};
+    try { if (was && m.winner && (m.winner === myTeam || m.winner === myId) && m.mode !== 'pve') TWE_Q.add('win') } catch (e) { }
     if (was) stopMatch();
     view = 'end'; show();
   }
@@ -333,7 +335,7 @@
   const spec = d => S[d.k] || S.basic;
   function npcSpawn(d) {
     let g = npcs.get(d.i); const sp = spec(d);
-    if (!g && d.k === 'worldboss') feed('<b style="color:#ef4444">👹 BOSS THẾ GIỚI xuất hiện!</b>');
+    if (!g && /^👹/.test(d.n || '')) feed('<b style="color:#ef4444">' + esc(d.n) + ' xuất hiện!</b>');
     if (!g) { g = netEnemy(sp); g.npc = true; g.nid = d.i; g.x = g.tx = d.x; g.y = g.ty = d.y; npcs.set(d.i, g); enemies.push(g) }
     g.team = d.tm; g.barrels = sp.bar; g.ram = sp.ram; g.mode = sp.mode; g.shape = sp.shape; g.bc = sp.bc; g.nm = sp.name;
     g.level = d.lv; g.r = d.r; g.color = d.c || sp.color; g.ring = d.ri || sp.color; g.label = d.n; g.maxHp = d.h; g.bodyD = d.bd; g.dmg = d.dm;
@@ -411,7 +413,7 @@
     });
   }
   function onTo(d) {
-    if (!ON || !player || d.k !== 'rw') return; if (!d.sh) try { TWE_Q.add('kill') } catch (e) { }
+    if (!ON || !player || d.k !== 'rw') return; try { TWE_Q.add(d.sh ? 'shape' : 'kill') } catch (e) { }
     if (d.exp) player.addExp(d.exp);
     if (d.lv) player.addLevels(d.lv);
     if (d.g) { D.gems += d.g; try { qStat('gems', d.g) } catch (e) { } }
@@ -465,7 +467,7 @@
   const _toMenu = toMenu;
   const _hurtEnemy = hurtEnemy; hurtEnemy = function (e, a, s, c) {
     if (ON && e) {
-      if (e.net) { if (e.npc && s === player && a > 0) { const h = hitE.get(e.nid) || { a: 0, s: null }; h.a += a; if (c) h.s = c; hitE.set(e.nid, h) } return }
+      if (e.net) { if (e.npc && s === player && a > 0) { try { TWE_Q.add('dmg', Math.round(a)) } catch (x) { } const h = hitE.get(e.nid) || { a: 0, s: null }; h.a += a; if (c) h.s = c; hitE.set(e.nid, h) } return }
       if (AUTH && s && s.net && !s.npc && !allowRemote) return; // bản sao đạn của người khác: bỏ qua, dùng tin báo 'h'
     }
     const r0 = _hurtEnemy.apply(this, arguments); if (e && e.boss && AUTH) bossHit(e, a, s); return r0;
@@ -638,7 +640,7 @@
   function ctfTick() {
     const my = player.team; let carry = null; TEAMS.forEach(f => { if ((CTF[f] || {}).c === myId) carry = f });
     TEAMS.forEach(f => { const p = flagPos(f), s = CTF[f] || {}; if (!p || s.c) return; const d = Math.hypot(player.x - p.x, player.y - p.y); if (f !== my && !carry && d < 60) send({ t: 'fg', f }); else if (f === my && s.home === false && d < 60) send({ t: 'fr' }) });
-    if (carry) { const own = CTF[my] || {}, z = ZN[my]; if (z && own.home !== false && !own.c && Math.hypot(player.x - z.fx, player.y - z.fy) < 120) send({ t: 'fc' }) }
+    if (carry) { const own = CTF[my] || {}, z = ZN[my]; if (z && own.home !== false && !own.c && Math.hypot(player.x - z.fx, player.y - z.fy) < 120) { send({ t: 'fc' }); if (!ctfCap || frame - ctfCap > 120) { ctfCap = frame; try { TWE_Q.add('cap') } catch (e) { } } } }
   }
   function ctfOn(m) { if (m.all) CTF = m.all; else CTF[m.f] = { c: m.c || null, home: !!m.home, x: m.x, y: m.y }; if (m.score) scoreT = m.score }
   function drawExtras() {
@@ -658,11 +660,14 @@
     bossDmg = {}; send({ t: 'chat', m: '👹 BOSS đã bị hạ! Top sát thương: ' + (top.slice(0, 3).join(' · ') || '—') });
   }
   function bossTick() {
-    if (!AUTH || MODE !== 'pve' || (cfgM && cfgM.god) || !ready || !S.worldboss) return;
+    if (!AUTH || MODE !== 'pve' || (cfgM && cfgM.god) || !ready) return;
     const now = performance.now(); if (!bossT) bossT = now + 90000;
     if (now < bossT || enemies.some(e => e.boss && !e.dead)) return;
-    bossT = now + 300000; const e = mkGhost(S.worldboss, 'g9', 0); e.boss = true; e.nm = S.worldboss.name; e.label = '👹 BOSS THẾ GIỚI'; if (!enemies.includes(e)) enemies.push(e);
-    bossDmg = {}; send({ t: 'chat', m: '👹 BOSS THẾ GIỚI xuất hiện! Cả server cùng đánh để nhận thưởng.' });
+    const pool = Object.keys(S).filter(k => ['SSSS', 'SSSSS', 'MYTHIC'].includes(S[k].tier) && !S[k].rot && !/^shop_/.test(k) && k !== 'basic' && k !== 'custom');
+    if (!pool.length) return;
+    const sp = S[pool[Math.floor(Math.random() * pool.length)]]; bossT = now + 300000; // boss = xe ngẫu nhiên từ bậc SSSS trở lên
+    const e = mkGhost(sp, 'g9', 0); e.boss = true; e.maxHp = Math.round((sp.hp || 5000) * 60); e.hp = e.maxHp; e.r = 70; e.label = '👹 BOSS · ' + sp.name; if (!enemies.includes(e)) enemies.push(e);
+    bossDmg = {}; send({ t: 'chat', m: '👹 BOSS ' + sp.name + ' (bậc ' + sp.tier + ') xuất hiện! Cả server cùng đánh để nhận thưởng.' });
   }
   function worldTick() {
     botTop(); bossTick();
@@ -907,7 +912,6 @@
     async watch(code) { try { await connect(); send({ t: 'watch', code, name: prefs().name }) } catch (e) { } },
     watchNext(d) { if (!dth) return; const L = [...ghosts.values()].filter(x => !x.dead); if (!L.length) return; let i = L.indexOf(dth.k); i = (i + (d || 1) + L.length) % L.length; dth.k = L[i]; const el = document.getElementById('olSpec'); if (el) el.innerHTML = specHtml() },
     async raw(m) { try { await connect(); send(m) } catch (e) { } },
-    serverUrl() { return defUrl() },
     info() { return { on: ON, mode: MODE, cfg: cfgM, room: room && room.code, id: myId } },
     specLobby() { endSpec(); leave(false) },
     async solo(md) { await this.create(md, true) }, // phòng riêng: không công khai, chờ bạn bè vào rồi chủ phòng bấm bắt đầu

@@ -219,49 +219,38 @@ function create(opt) {
   function hasItems(save, it) { return save.gems >= (it.gems || 0) && (it.tanks || []).every(k => save.owned.includes(k)) && (it.guns || []).every(k => save.dguns.includes(k)); }
   function takeItems(save, it) { save.gems -= it.gems || 0; save.owned = save.owned.filter(k => !(it.tanks || []).includes(k)); save.dguns = save.dguns.filter(k => !(it.guns || []).includes(k)); if ((it.tanks || []).includes(save.type)) save.type = 'basic'; }
   function pushInbox(to, entry) { to.inbox = to.inbox || []; if (to.inbox.length >= 100) to.inbox.shift(); to.inbox.push(Object.assign({ gid: newGid(), t: Date.now() }, entry)); }
-  /* ---- Bảng xếp hạng tuần: 3 bảng (cấp độ · hạ địch · tiền), làm mới mỗi tuần, thưởng top 3 qua hộp thư ----
-     - kills: số lần hạ địch trong trận online (máy chủ tự đếm)
-     - lv / gems: phần TĂNG THÊM so với đầu tuần (đọc từ dữ liệu lưu của tài khoản). Quà/mã/trao đổi/tặng được trừ ra ở w.adj để không tính là "kiếm được".
-     - Tài khoản admin không được xếp hạng. */
+  /* ---- Bảng xếp hạng tuần: cấp độ · số kill · số tiền (tính phần tăng trong tuần), thưởng top 3 mỗi bảng ---- */
   const weekKey = () => Math.floor((Date.now() + 7 * 3600e3 - 4 * 86400e3) / (7 * 86400e3));
   const weekEnd = k => (k + 1) * 7 * 86400e3 + 4 * 86400e3 - 7 * 3600e3;
-  const WREW = { kills: [[3000000, 'o'], [1000000, ''], [500000, '']], lv: [[2000000, 'w'], [800000, ''], [400000, '']], gems: [[1500000, ''], [600000, ''], [300000, '']] };
-  const WNAME = { kills: 'hạ địch', lv: 'cấp độ', gems: 'tiền' };
-  const snapOf = u => ({ lv: Math.max(1, Math.floor(Number(u.save && u.save.level) || 1)), g: Math.max(0, Math.floor(Number(u.save && u.save.gems) || 0)) });
-  function newWeek() { const base = {}; Object.values(db.accounts).forEach(u => { if (!isAdmin(u)) base[u.id] = snapOf(u); }); return { k: weekKey(), kills: {}, base, adj: {} }; }
-  function boards(w) { // trả về danh sách đầy đủ đã sắp xếp cho 3 bảng
-    const out = { kills: [], lv: [], gems: [] };
-    Object.values(db.accounts).forEach(u => {
-      if (isAdmin(u)) return;
-      const cur = snapOf(u), b = w.base[u.id] || (w.base[u.id] = cur);
-      const k = w.kills[u.id] || 0, lv = Math.max(0, cur.lv - b.lv), g = Math.max(0, cur.g - b.g - (w.adj[u.id] || 0));
-      if (k > 0) out.kills.push({ id: u.id, name: u.username, n: k });
-      if (lv > 0) out.lv.push({ id: u.id, name: u.username, n: lv, cur: cur.lv });
-      if (g > 0) out.gems.push({ id: u.id, name: u.username, n: g, cur: cur.g });
-    });
-    Object.keys(out).forEach(kind => out[kind].sort((x, y) => y.n - x.n));
-    return out;
+  const acctRows = () => Object.values(db.accounts).filter(u => !isAdmin(u)).map(u => { const s = u.save || {}; return { id: u.id, name: u.username, lv: Math.max(1, Math.floor(+s.level) || 1), g: Math.max(0, Math.floor(+s.gems) || 0) }; });
+  function boards(w) {
+    const rows = acctRows(); let nb = false;
+    rows.forEach(r => { if (!w.base[r.id]) { w.base[r.id] = [r.lv, r.g]; nb = true; } }); if (nb) mark();
+    const level = rows.map(r => ({ id: r.id, name: r.name, n: r.lv - w.base[r.id][0], t: r.lv })).filter(x => x.n > 0).sort((x, y) => y.n - x.n);
+    const money = rows.map(r => ({ id: r.id, name: r.name, n: r.g - w.base[r.id][1], t: r.g })).filter(x => x.n > 0).sort((x, y) => y.n - x.n);
+    const kills = Object.entries(w.kills).map(([id, n]) => ({ id, name: (db.accounts[id] || {}).username || id, n })).sort((x, y) => y.n - x.n);
+    return { level, kills, money };
   }
   function weekly() {
-    const m = db.meta; if (!m.weekly || !m.weekly.base) { const old = m.weekly; m.weekly = newWeek(); if (old && old.k === m.weekly.k && old.kills) m.weekly.kills = old.kills; mark(); }
+    const m = db.meta;
+    if (!m.weekly || !m.weekly.base) m.weekly = { k: m.weekly ? m.weekly.k : weekKey(), kills: (m.weekly && m.weekly.kills) || {}, base: {} };
     if (m.weekly.k !== weekKey()) {
-      const B = boards(m.weekly);
-      Object.keys(WREW).forEach(kind => B[kind].slice(0, 3).forEach((x, i) => {
-        const u = db.accounts[x.id]; if (!u) return; const [g, gun] = WREW[kind][i];
-        pushInbox(u, { kind: 'bundle', items: { gems: g, tanks: [], guns: gun ? [gun] : [] }, from: '0', fromName: 'Hệ thống', note: 'Thưởng BXH tuần · hạng ' + (i + 1) + ' ' + WNAME[kind] });
+      const R = { kills: [[3000000, 'o'], [1000000, ''], [500000, '']], level: [[2000000, 'j'], [800000, ''], [400000, '']], money: [[1500000, 'w'], [600000, ''], [300000, '']] }, L = { kills: 'số kill', level: 'cấp độ', money: 'số tiền' }, B = boards(m.weekly);
+      Object.keys(R).forEach(kind => B[kind].slice(0, 3).forEach((x, i) => {
+        const u = db.accounts[x.id]; if (!u) return; const [g, gun] = R[kind][i];
+        pushInbox(u, { kind: 'bundle', items: { gems: g, tanks: [], guns: gun ? [gun] : [] }, from: '0', fromName: 'Hệ thống', note: 'Thưởng BXH tuần · hạng ' + (i + 1) + ' ' + L[kind] });
         mark(x.id);
       }));
-      m.weekly = newWeek(); mark();
+      m.weekly = { k: weekKey(), kills: {}, base: {} }; boards(m.weekly); mark();
     }
     return m.weekly;
   }
-  let wN = 0;
+  let wN = 0, wCache = null, wAt = 0;
   function weeklyAdd(aid, kind, n) { if (kind !== 'kills' || !aid || !db || !db.accounts[aid]) return; const w = weekly(); w.kills[aid] = (w.kills[aid] || 0) + (n || 1); if (++wN % 20 === 0) mark(); }
-  function wAdj(aid, n) { if (!aid || !n || !db || !db.accounts[aid]) return; const w = weekly(); w.adj[aid] = (w.adj[aid] || 0) + n; mark(); } // gems nhận/đưa không phải do chơi
-  function weeklyTop(aid) {
-    const w = weekly(), B = boards(w), out = { kills: B.kills.slice(0, 10), lv: B.lv.slice(0, 10), gems: B.gems.slice(0, 10), left: Math.max(0, weekEnd(w.k) - Date.now()), me: {} };
-    if (aid) Object.keys(B).forEach(kind => { const i = B[kind].findIndex(x => x.id === String(aid)); out.me[kind] = i >= 0 ? { rank: i + 1, n: B[kind][i].n } : null; });
-    return out;
+  function weeklyTop() {
+    if (wCache && Date.now() - wAt < 20000) return wCache;
+    const w = weekly(), B = boards(w), cut = a => a.slice(0, 10);
+    wAt = Date.now(); return (wCache = { kills: cut(B.kills), level: cut(B.level), money: cut(B.money), left: Math.max(0, weekEnd(w.k) - Date.now()) });
   }
   /* ---- Trao đổi trực tiếp giữa 2 người đang online: kiểm tra cả hai bên rồi đổi đồ cùng lúc ---- */
   function liveTrade(aidA, aidB, offA, offB) {
@@ -272,7 +261,7 @@ function create(opt) {
     if (!hasItems(sb, ob)) return { ok: false, err: B.username + ' không còn đủ vật phẩm đã đưa ra' };
     if (oa.tanks.some(k => sb.owned.includes(k)) || oa.guns.some(k => sb.dguns.includes(k))) return { ok: false, err: B.username + ' đã có vật phẩm mà ' + A.username + ' đưa' };
     if (ob.tanks.some(k => sa.owned.includes(k)) || ob.guns.some(k => sa.dguns.includes(k))) return { ok: false, err: A.username + ' đã có vật phẩm mà ' + B.username + ' đưa' };
-    takeItems(sa, oa); takeItems(sb, ob); addItems(sa, ob); addItems(sb, oa); wAdj(A.id, (ob.gems || 0) - (oa.gems || 0)); wAdj(B.id, (oa.gems || 0) - (ob.gems || 0));
+    takeItems(sa, oa); takeItems(sb, ob); addItems(sa, ob); addItems(sb, oa);
     A.save = sa; B.save = sb; A.rev++; B.rev++; mark(A.id); mark(B.id);
     return { ok: true, a: { rev: A.rev }, b: { rev: B.rev } };
   }
@@ -317,7 +306,7 @@ function create(opt) {
     const route = url.split('?')[0], query = url.includes('?') ? url.slice(url.indexOf('?') + 1) : '', lite = /(^|&)lite=1/.test(query);
     if (route === '/api/status') return send(res, 200, { ok: true, ready, accounts: Object.keys(db.accounts).length, storage: store.kind, persistent: store.persistent, error: loadErr || undefined, saveError: saveErr || undefined });
     if (!ready) return fail(res, 503, 'Kho dữ liệu tài khoản chưa sẵn sàng, thử lại sau ít giây');
-    if (route === '/api/weekly') return send(res, 200, Object.assign({ ok: true }, weeklyTop((/(^|&)me=(\d{1,12})/.exec(query) || [])[2])));
+    if (route === '/api/weekly') return send(res, 200, Object.assign({ ok: true }, weeklyTop()));
     if (route === '/api/shop' && req.method === 'GET') return send(res, 200, { ok: true, shop: shopList() }); // công khai: ai cũng xem được cửa hàng
     let b = {};
     if (req.method === 'POST') { try { b = await body(req); } catch (e) { return fail(res, 400, e.message === 'big' ? 'Dữ liệu quá lớn' : 'Dữ liệu không hợp lệ'); } }
@@ -394,7 +383,7 @@ function create(opt) {
             const amt = Math.floor(Number(b.amount));
             if (!(amt >= 1 && amt <= 1e9)) return fail(res, 400, 'Số gems không hợp lệ');
             if (!admin && s.gems < amt) return fail(res, 400, 'Bạn không đủ gems');
-            item.amount = amt; if (!admin) { s.gems -= amt; wAdj(acc.id, -amt); }
+            item.amount = amt; if (!admin) s.gems -= amt;
           } else {
             const k = String(b.tank || '');
             if (!KEYRE.test(k) || k === 'basic' || k === 'custom') return fail(res, 400, 'Xe này không thể tặng');
@@ -414,9 +403,9 @@ function create(opt) {
           const s = sanitizeSave(b.save); if (!s) return fail(res, 400, 'Dữ liệu lưu không hợp lệ');
           const got = [];
           (acc.inbox || []).forEach(g => {
-            if (g.kind === 'gems') { s.gems += g.amount; wAdj(acc.id, g.amount); got.push(g); }
+            if (g.kind === 'gems') { s.gems += g.amount; got.push(g); }
             else if (g.kind === 'tank') { if (!s.owned.includes(g.tank)) { s.owned.push(g.tank); got.push(g); } }
-            else if (g.kind === 'bundle') { const ci = cleanItems(g.items); addItems(s, ci); wAdj(acc.id, ci.gems); got.push(g); }
+            else if (g.kind === 'bundle') { addItems(s, cleanItems(g.items)); got.push(g); }
           });
           acc.inbox = []; acc.save = s; acc.rev++; mark(acc.id);
           return send(res, 200, { ok: true, rev: acc.rev, gems: s.gems, owned: s.owned, dguns: s.dguns, claimed: got });
@@ -433,7 +422,6 @@ function create(opt) {
           const s = sanitizeSave(b.save); if (!s) return fail(res, 400, 'Dữ liệu lưu không hợp lệ');
           const r = c.reward || {}, got = addItems(s, { gems: r.gems, tanks: r.tank ? [r.tank] : [], guns: r.gun ? [r.gun] : [] });
           if (r.exp) s.pendExp += r.exp;
-          wAdj(acc.id, got.gems);
           c.used.push(acc.id); acc.save = s; acc.rev++; mark(acc.id); mark();
           return send(res, 200, { ok: true, rev: acc.rev, gems: s.gems, owned: s.owned, dguns: s.dguns, pendExp: s.pendExp, reward: { gems: got.gems, exp: r.exp || 0, tanks: got.tanks, guns: got.guns } });
         }
@@ -462,7 +450,7 @@ function create(opt) {
           if (offer.tanks.some(k => (to.save.owned || []).includes(k)) || offer.guns.some(k => (to.save.dguns || []).includes(k))) return fail(res, 400, 'Người nhận đã có vật phẩm bạn đưa ra');
           if (!hasItems(sanitizeSave(to.save), want)) return fail(res, 400, 'Người nhận không có đủ vật phẩm bạn muốn đổi');
           if (Object.values(db.meta.trades).filter(t => t.st === 'pending' && t.from === acc.id).length >= 10) return fail(res, 400, 'Bạn đang có quá nhiều giao dịch chờ');
-          takeItems(s, offer); wAdj(acc.id, -(offer.gems || 0)); acc.save = s; acc.rev++;
+          takeItems(s, offer); acc.save = s; acc.rev++;
           const t = { id: newGid(), from: acc.id, fromName: acc.username, to: to.id, toName: to.username, offer, want, t: Date.now(), exp: Date.now() + 48 * 3600000, st: 'pending', note: String(b.note || '').slice(0, 60) };
           db.meta.trades[t.id] = t; mark(acc.id); mark(to.id);
           return send(res, 200, { ok: true, rev: acc.rev, gems: s.gems, owned: s.owned, dguns: s.dguns, type: s.type, trade: t });
@@ -480,7 +468,7 @@ function create(opt) {
           const s = sanitizeSave(b.save); if (!s) return fail(res, 400, 'Dữ liệu lưu không hợp lệ');
           if (!hasItems(s, t.want)) return fail(res, 400, 'Bạn không còn đủ vật phẩm để đổi');
           if (t.offer.tanks.some(k => s.owned.includes(k)) || t.offer.guns.some(k => s.dguns.includes(k))) return fail(res, 400, 'Bạn đã có vật phẩm được đưa ra');
-          takeItems(s, t.want); addItems(s, t.offer); wAdj(acc.id, (t.offer.gems || 0) - (t.want.gems || 0));
+          takeItems(s, t.want); addItems(s, t.offer);
           const f = db.accounts[t.from];
           if (f) { pushInbox(f, { kind: 'bundle', items: t.want, from: acc.id, fromName: acc.username, note: 'Trao đổi thành công' }); mark(f.id); }
           t.st = 'done'; t.done = Date.now(); acc.save = s; acc.rev++; mark(acc.id);
