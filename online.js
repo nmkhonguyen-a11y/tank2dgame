@@ -53,12 +53,11 @@
   }
   const fairKey = k => { const t = S[k].tier; return t !== 'ADMIN' && t !== 'MYTHIC' && !/^S{2,}$/.test(t) };
   const isAdm = () => !!(window.TWE_ACCOUNT && TWE_ACCOUNT.isAdmin);
-  const owns = k => k === 'basic' || k === D.type || isAdm() || (D.owned || []).includes(k); // chỉ dùng xe đã mua
+  const owns = k => k === 'basic' || k === D.type || (D.owned || []).includes(k); // chỉ chọn/dùng xe mình sở hữu (kể cả admin)
   const allowed = (k, fair) => !!S[k] && owns(k) && (!fair || (fairKey(k) && !S[k].rot)); // mặc định: MỌI xe (kể cả ADMIN/Mythic/xe cụm xoay)
   function myTank() {
-    const md = room ? room.cfg.mode : 'team', fair = room ? room.cfg.fair : false, p = prefs();
-    if (md === 'pve') return S[D.type] ? D.type : 'basic'; // PvE: dùng xe theo tiến trình của bạn
-    for (const k of [p.tk, D.type, 'basic']) if (k && allowed(k, fair)) return k;
+    const fair = room ? room.cfg.fair : false, p = prefs();
+    for (const k of [D.type, p.tk, 'basic']) if (k && allowed(k, fair)) return k; // xe đang chọn/trang bị (chọn trong phòng = trang bị)
     return 'basic';
   }
   const tkName = k => (S[k] ? S[k].name : k);
@@ -781,7 +780,6 @@
   function hideOL() { $('ol').classList.add('hidden') }
   function tankSel(id) {
     const md = room ? room.cfg.mode : 'team';
-    if (md === 'pve') return '<span class="mu">' + esc(tkName(myTank())) + ' (theo tiến trình của bạn)</span>';
     const fair = room ? room.cfg.fair : false, cur = myTank();
     const ks = Object.keys(S).filter(k => allowed(k, fair)).sort((a, b) => S[a].name.localeCompare(S[b].name));
     return '<select id="' + id + '" onchange="TWE_ONLINE.pick(this.value)">' + ks.map(k => '<option value="' + k + '"' + (k === cur ? ' selected' : '') + '>' + esc(S[k].name) + ' [' + S[k].tier + ']</option>').join('') + '</select>';
@@ -907,7 +905,7 @@
     },
     setName(v) { if (window.TWE_ACCOUNT && TWE_ACCOUNT.user) return; v = String(v).trim().slice(0, 16) || 'Xe'; lsSet({ name: v }); send({ t: 'hello', name: v }) },
     setUrl(v) { lsSet({ url: String(v).trim() }); if (ws) { try { ws.close() } catch (e) { } ws = null } },
-    async quickCh(md) { try { await connect(); send({ t: 'quickch', mode: md, name: prefs().name, tk: (md === 'pve' || md === 'god') ? (S[D.type] ? D.type : 'basic') : myTankFor(), theme: window.TWE_THEME ? TWE_THEME() : '' }) } catch (e) { } },
+    async quickCh(md) { try { await connect(); send({ t: 'quickch', mode: md, name: prefs().name, tk: myTankFor(), theme: window.TWE_THEME ? TWE_THEME() : '' }) } catch (e) { } },
     specBack() { doRevive() },
     async watch(code) { try { await connect(); send({ t: 'watch', code, name: prefs().name }) } catch (e) { } },
     watchNext(d) { if (!dth) return; const L = [...ghosts.values()].filter(x => !x.dead); if (!L.length) return; let i = L.indexOf(dth.k); i = (i + (d || 1) + L.length) % L.length; dth.k = L[i]; const el = document.getElementById('olSpec'); if (el) el.innerHTML = specHtml() },
@@ -916,7 +914,10 @@
     specLobby() { endSpec(); leave(false) },
     async solo(md) { await this.create(md, true) }, // phòng riêng: không công khai, chờ bạn bè vào rồi chủ phòng bấm bắt đầu
     async setCh() { const n = prompt('Số server PvE chung (1-10):', pveN); if (n) try { await connect(); send({ t: 'setch', n: +n }) } catch (e) { } },
-    pick(k) { lsSet({ tk: k }); send({ t: 'pick', tk: k }) },
+    pick(k) {
+      if (S[k] && owns(k)) { D.type = k; const p0 = player; player = null; try { save() } catch (e) { } finally { player = p0 } } // chọn xe trong phòng = trang bị xe đó
+      lsSet({ tk: k }); send({ t: 'pick', tk: k });
+    },
     setMode(v) { lsSet({ mode: v }); if (ws) { try { ws.close() } catch (e) { } ws = null } p2pClose(); status = ''; render() },
     async quick() { if (curMode() === 'p2p') { status = 'Chế độ P2P chơi bằng mã phòng: hãy tạo phòng rồi gửi mã, hoặc nhập mã bạn bè.'; return render() } try { await connect(); send({ t: 'quick', name: prefs().name, tk: myTank() }) } catch (e) { } },
     async create(mode, solo) {
@@ -924,7 +925,7 @@
       try {
         if (curMode() === 'p2p') { await p2pStartHost(); cfg.pub = false } else await connect();
         if (window.TWE_THEME) cfg.theme = TWE_THEME();
-        send({ t: 'create', name: prefs().name, tk: (cfg.mode === 'pve' || cfg.mode === 'god' ? (S[D.type] ? D.type : 'basic') : myTankFor()), cfg });
+        send({ t: 'create', name: prefs().name, tk: myTankFor(), cfg });
       } catch (e) { failMsg(e) }
     },
     async join(c) {
@@ -950,5 +951,5 @@
     leave() { leave(true) },
     back() { view = room ? 'room' : 'home'; render() }
   };
-  function myTankFor() { const p = prefs(); for (const k of [p.tk, D.type, 'basic']) if (k && allowed(k, false)) return k; return 'basic' }
+  function myTankFor() { const p = prefs(); for (const k of [D.type, p.tk, 'basic']) if (k && allowed(k, false)) return k; return 'basic' }
 })();
