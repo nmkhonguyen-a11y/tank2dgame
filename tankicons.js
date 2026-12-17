@@ -28,7 +28,7 @@
     });
   }
   // ô chọn xe: thay <select> bằng danh sách có ảnh xe bên trái tên (giữ select gốc để code cũ vẫn đọc được giá trị)
-  const SELS = ['acTank', 'tOt', 'tWt'];
+  const SELS = ['acTank', 'tOt', 'tWt', 'olTk']; // olTk = chọn xe trong phòng online
   function enhance(sel) {
     if (sel.dataset.pk) return; sel.dataset.pk = '1';
     const box = document.createElement('div'), cur = document.createElement('div'), list = document.createElement('div');
@@ -36,12 +36,16 @@
     list.style.cssText = 'display:none;position:absolute;left:0;right:0;z-index:60;max-height:240px;overflow:auto;background:#0f172a;border:1px solid #38bdf8;border-radius:6px;color:#fff';
     const label = (k, t) => (k && S[k] ? html(k) : '<span style="display:inline-block;width:51px"></span>') + '<span>' + esc(t) + '</span>';
     const sync = () => { const o = sel.options[sel.selectedIndex]; cur.innerHTML = label(o ? o.value : '', o ? o.textContent : '') + '<span style="margin-left:auto">▾</span>' };
-    [...sel.options].forEach(o => {
-      const r = document.createElement('div'); r.style.cssText = 'display:flex;align-items:center;padding:3px 6px;cursor:pointer'; r.innerHTML = label(o.value, o.textContent);
-      r.onmouseenter = () => r.style.background = '#1e3a5f'; r.onmouseleave = () => r.style.background = '';
-      r.onclick = () => { sel.value = o.value; sel.dispatchEvent(new Event('change')); list.style.display = 'none'; sync() }; list.appendChild(r);
-    });
-    cur.onclick = () => { list.style.display = list.style.display === 'none' ? 'block' : 'none' };
+    let built = false; // chỉ dựng danh sách (kèm ảnh) khi mở lần đầu, để không nặng khi có hàng trăm xe
+    const build = () => {
+      built = true;
+      [...sel.options].forEach(o => {
+        const r = document.createElement('div'); r.style.cssText = 'display:flex;align-items:center;padding:3px 6px;cursor:pointer' + (o.selected ? ';background:#14365d' : ''); r.innerHTML = label(o.value, o.textContent);
+        r.onmouseenter = () => r.style.background = '#1e3a5f'; r.onmouseleave = () => r.style.background = o.selected ? '#14365d' : '';
+        r.onclick = () => { sel.value = o.value; sel.dispatchEvent(new Event('change')); list.style.display = 'none'; sync() }; list.appendChild(r);
+      });
+    };
+    cur.onclick = () => { if (!built) build(); list.style.display = list.style.display === 'none' ? 'block' : 'none'; const s = [...list.children].find((r, i) => sel.options[i] && sel.options[i].selected); if (s && list.style.display === 'block') list.scrollTop = s.offsetTop - 60 };
     box.appendChild(cur); box.appendChild(list); sel.parentNode.insertBefore(box, sel);
     const vis = () => { box.style.display = sel.style.display === 'none' ? 'none' : 'block' };
     new MutationObserver(vis).observe(sel, { attributes: true, attributeFilter: ['style'] });
@@ -50,5 +54,5 @@
   let busy = false, tm = 0;
   function run(root) { if (busy) return; busy = true; try { index(); SELS.forEach(id => { const s = document.getElementById(id); if (s) enhance(s) }); textWalk(root); document.querySelectorAll('canvas.twIcon:not([data-done])').forEach(paint) } finally { busy = false } }
   const seen = new WeakSet();
-  setInterval(() => ['acOv', 'twTR'].forEach(id => { const r = document.getElementById(id); if (r && !seen.has(r)) { seen.add(r); new MutationObserver(() => { clearTimeout(tm); tm = setTimeout(() => run(r), 30) }).observe(r, { childList: true, subtree: true }) } }), 800);
+  setInterval(() => ['acOv', 'twTR', 'ol'].forEach(id => { const r = document.getElementById(id); if (r && !seen.has(r)) { seen.add(r); new MutationObserver(() => { clearTimeout(tm); tm = setTimeout(() => run(r), 30) }).observe(r, { childList: true, subtree: true }) } }), 800);
 })();

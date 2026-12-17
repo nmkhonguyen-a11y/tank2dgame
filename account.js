@@ -197,7 +197,7 @@
     const foot = '<div style="display:flex;gap:8px"><button style="background:#334155" onclick="TWE_ACCOUNT.close()">✕ ĐÓNG</button><button class="red" onclick="TWE_ACCOUNT.logout()">ĐĂNG XUẤT</button></div>';
     if (sub === 'gift') {
       const tl = (m.admin ? Object.keys(S).filter(k => k !== 'basic' && k !== 'custom') : myTanks()).sort((a, b) => S[a].name.localeCompare(S[b].name));
-      ov.innerHTML = head + '<div class="pn"><b>💝 Tặng quà cho bạn bè</b>' + (m.admin ? '<div class="mu" style="font-size:11px;color:#fbbf24">Quản trị: tặng KHÔNG bị trừ, được tặng bất kỳ xe nào.</div>' : '') +
+      ov.innerHTML = head + '<div class="pn"><b>💝 Tặng quà cho bạn bè</b>' + (m.admin ? '<div class="mu" style="font-size:11px;color:#fbbf24">Quản trị: tặng KHÔNG bị trừ, được tặng bất kỳ xe nào.</div>' : '<div class="mu" style="font-size:11px">Chỉ tặng được thứ bạn đang sở hữu; vật phẩm tặng đi sẽ bị trừ khỏi kho của bạn.</div>') +
         '<input id="acTo" placeholder="ID người nhận" maxlength="12" inputmode="numeric" onchange="TWE_ACCOUNT.lookup()"><div id="acWho" class="mu" style="font-size:12px;min-height:16px"></div>' +
         '<select id="acKind" onchange="TWE_ACCOUNT.kindChange()"><option value="gems">💎 Gems</option><option value="tank">🚗 Xe tăng</option></select>' +
         '<input id="acAmt" type="number" min="1" placeholder="Số gems"><select id="acTank" style="display:none">' + opts(tl, tkName, '(bạn chưa có xe nào để tặng)') + '</select>' +
@@ -287,6 +287,7 @@
       const to = need('acTo'), kind = need('acKind'), amount = need('acAmt'), tank = need('acTank'), note = need('acNote');
       if (!/^\d+$/.test(to)) { setMsg('Nhập ID người nhận (chỉ gồm số)'); return render() }
       if (kind === 'gems' && !(+amount >= 1)) { setMsg('Nhập số gems muốn tặng'); return render() }
+      if (!(me && me.admin) && kind === 'gems' && +amount > Math.floor(D.gems || 0)) { setMsg('Bạn không đủ gems để tặng'); return render() }
       if (kind === 'tank' && !tank) { setMsg('Bạn chưa có xe nào để tặng'); return render() }
       if (!confirm('Tặng ' + (kind === 'gems' ? (+amount).toLocaleString() + ' gems' : tkName(tank)) + ' cho ID ' + to + '? Không thể thu hồi.')) return;
       await guarded(async () => {
