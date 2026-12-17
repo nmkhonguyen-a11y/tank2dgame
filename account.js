@@ -158,6 +158,7 @@
   function badge() {
     const b = document.getElementById('acBtn'); if (!b) return;
     const n = me && me.inbox ? me.inbox.length : 0, t = me ? me.tradesIn || 0 : 0;
+    try { window.TWE_NOTIF && TWE_NOTIF.inbox(n, t) } catch (e) { }
     b.innerHTML = sess ? '👤 ' + esc(sess.username) + ' <span style="opacity:.7">#' + sess.id + '</span>' + (n ? ' <b style="color:#fbbf24">🎁' + n + '</b>' : '') + (t ? ' <b style="color:#38bdf8">🔄' + t + '</b>' : '') : '👤 TÀI KHOẢN (đăng nhập)';
   }
 
