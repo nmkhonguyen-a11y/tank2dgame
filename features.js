@@ -1,3 +1,35 @@
+/* ===== 📡 Kết nối thông báo: luôn nối tới máy chủ khi đã đăng nhập (độc lập với chế độ chơi) để nhận lời mời trao đổi, tin nhắn, lời mời vào phòng ===== */
+(function () {
+  'use strict';
+  let ws = null, lastTry = 0, fails = 0;
+  const url = () => { try { const u = TWE_ONLINE.serverUrl && TWE_ONLINE.serverUrl(); if (u) return u } catch (e) { } return (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host };
+  const tok = () => { try { return (window.TWE_ACCOUNT && TWE_ACCOUNT.token) || '' } catch (e) { return '' } };
+  const toast2 = m => { try { toast(m, 4500) } catch (e) { } };
+  function connect() {
+    const t = tok(); if (!t) return;
+    lastTry = Date.now(); let w;
+    try { w = new WebSocket(url()) } catch (e) { fails++; return }
+    w._tok = t; ws = w;
+    w.onopen = () => { fails = 0; try { w.send(JSON.stringify({ t: 'auth', token: t, pres: true })) } catch (e) { } };
+    w.onmessage = e => { let m; try { m = JSON.parse(e.data) } catch (x) { return } if (m.t === 'err') { toast2('⚠️ ' + (m.m || 'Lỗi')); return } try { const hh = window.TWE_H && TWE_H[m.t]; if (hh) hh(m) } catch (x) { } };
+    w.onclose = () => { if (ws === w) ws = null; fails++ };
+    w.onerror = () => { };
+  }
+  setInterval(() => {
+    const t = tok();
+    if (!t) { if (ws) { try { ws.close() } catch (e) { } ws = null } return }
+    if (ws && ws._tok !== t) { try { ws.close() } catch (e) { } ws = null }
+    if (!ws && Date.now() - lastTry > Math.min(30000, 3000 * (fails + 1))) connect();
+  }, 1500);
+  window.TWE_PRES = {
+    ok: () => !!(ws && ws.readyState === 1),
+    send(m) {
+      if (ws && ws.readyState === 1) { try { ws.send(JSON.stringify(m)); return true } catch (e) { } }
+      toast2('⏳ Đang kết nối máy chủ thông báo, thử lại sau vài giây…'); if (!ws && tok()) connect(); return false;
+    }
+  };
+})();
+
 /* ===== 🔔 Trung tâm thông báo (góc phải trên): lời mời trao đổi, mời vào phòng, tin nhắn, quà, nhiệm vụ... ===== */
 (function () {
   'use strict';
@@ -281,7 +313,7 @@
   [['twBX', '🏆'], ['twFR', '👥'], ['twFX', '🎨']].forEach(([id, t]) => { const b = document.createElement('button'); b.id = id; b.textContent = t; b.style.cssText = BTN; bar.appendChild(b) });
   const panels = {};
   function panel(id, render, onOpen) { const p = el('twP_' + id, PANEL); panels[id] = { p, render }; $$(id).onclick = () => { const open = p.style.display === 'none'; Object.values(panels).forEach(x => x.p.style.display = 'none'); if (open) { p.style.display = 'block'; if (onOpen) onOpen(); render() } } }
-  const net = m => { try { TWE_ONLINE.raw(m) } catch (e) { } };
+  const net = m => { try { if (m.t === 'invite') TWE_ONLINE.raw(m); else TWE_PRES.send(m) } catch (e) { } };
   // ---- Boss thế giới: dữ liệu xe (tạo từ xe Hacker, ẩn khỏi cửa hàng) ----
   if (S.hacker && !S.worldboss) S.worldboss = Object.assign({}, S.hacker, { name: '👹 BOSS THẾ GIỚI', hp: 300000, dmg: (S.hacker.dmg || 60) * 1.5, tier: 'ADMIN', color: '#ef4444', price: null });
   // ---- 🏆 BXH tuần: 3 bảng (cấp độ · hạ địch · tiền), làm mới mỗi tuần ----
@@ -398,7 +430,7 @@
 /* ===== 🤝 Trao đổi trực tiếp: hai ô (đồ tôi cho / đồ họ cho), đồng ý hoặc từ chối, kèm chat ===== */
 (function () {
   'use strict';
-  const $$ = id => document.getElementById(id), net = m => { try { TWE_ONLINE.raw(m) } catch (e) { } };
+  const $$ = id => document.getElementById(id), net = m => { try { TWE_PRES.send(m) } catch (e) { } };
   const esc2 = s => String(s).replace(/[<>&"']/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&#39;' }[c]));
   const SM = 'background:#334155;color:#fff;border:0;border-radius:6px;padding:4px 10px;cursor:pointer;margin:2px';
   const nameT = k => (S[k] && S[k].name) || k, nameG = k => DGUN[k] || k;

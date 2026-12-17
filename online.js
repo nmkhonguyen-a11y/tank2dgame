@@ -907,6 +907,7 @@
     async watch(code) { try { await connect(); send({ t: 'watch', code, name: prefs().name }) } catch (e) { } },
     watchNext(d) { if (!dth) return; const L = [...ghosts.values()].filter(x => !x.dead); if (!L.length) return; let i = L.indexOf(dth.k); i = (i + (d || 1) + L.length) % L.length; dth.k = L[i]; const el = document.getElementById('olSpec'); if (el) el.innerHTML = specHtml() },
     async raw(m) { try { await connect(); send(m) } catch (e) { } },
+    serverUrl() { return defUrl() },
     info() { return { on: ON, mode: MODE, cfg: cfgM, room: room && room.code, id: myId } },
     specLobby() { endSpec(); leave(false) },
     async solo(md) { await this.create(md, true) }, // phòng riêng: không công khai, chờ bạn bè vào rồi chủ phòng bấm bắt đầu

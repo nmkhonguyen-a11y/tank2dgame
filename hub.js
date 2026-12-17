@@ -58,7 +58,7 @@
 
   function createHub(opt) {
     opt = opt || {};
-    const rooms = new Map(), conns = new Map(), aidIdx = new Map(), ghist = []; // aidIdx: ID tài khoản -> kết nối đang online
+    const rooms = new Map(), conns = new Map(), aidIdx = new Map(), presIdx = new Map(), ghist = []; // aidIdx: ID tài khoản -> kết nối đang online
     let nextId = 1;
     function send(c, obj) { try { c.tx(obj); } catch (e) { } }
 
@@ -69,12 +69,13 @@
       send(c, { t: 'welcome', id: c.id }); send(c, { t: 'pvech', n: pveCh() });
       return c;
     }
+    const onlineOf = aid => presIdx.get(String(aid || '')) || aidIdx.get(String(aid || ''));
     const trades = new Map(); let tidN = 1;
     const tOf = c => { for (const t of trades.values()) if (t.a === c || t.b === c) return t; return null; };
     function tEnd(t, why) { trades.delete(t.id); [t.a, t.b].forEach(p => send(p, { t: 'tend', tid: t.id, why })); }
     function tPush(t) { [['a', t.a, 'b'], ['b', t.b, 'a']].forEach(([s, p, o]) => send(p, { t: 'tstate', tid: t.id, mine: t.off[s], theirs: t.off[o], myok: t.ok[s], theirok: t.ok[o] })); }
     const cleanOffer = x => { x = x || {}; const list = a => [...new Set((Array.isArray(a) ? a : []).map(String).filter(k => /^[A-Za-z0-9_]{1,40}$/.test(k)))].slice(0, 5); const g = Math.floor(Number(x.gems) || 0); return { gems: g >= 0 && g <= 1e9 ? g : 0, tanks: list(x.tanks), guns: list(x.guns) }; };
-    function drop(c) { const tr = tOf(c); if (tr) tEnd(tr, 'Đối phương đã thoát'); if (!conns.has(c.id)) return; conns.delete(c.id); if (c.aid && aidIdx.get(c.aid) === c) aidIdx.delete(c.aid); leaveRoom(c); }
+    function drop(c) { const tr = tOf(c); if (tr) tEnd(tr, 'Đối phương đã thoát'); if (!conns.has(c.id)) return; conns.delete(c.id); if (c.aid && aidIdx.get(c.aid) === c) aidIdx.delete(c.aid); if (c.pres && presIdx.get(c.aid) === c) presIdx.delete(c.aid); leaveRoom(c); }
     function closeAll() { rooms.forEach(r => { clearInterval(r.timer); clearTimeout(r.resetT); clearTimeout(r.cdT); }); rooms.clear(); conns.clear(); }
 
     /* ---------------- Phòng ---------------- */
@@ -253,6 +254,7 @@
         case 'auth': { // gắn tài khoản (token đăng nhập) vào kết nối: tên theo tài khoản, có ID để bạn bè tìm
           const u = opt.verify ? opt.verify(m.token) : null;
           if (!u) { send(c, { t: 'authfail' }); break; }
+          if (m.pres) { c.pres = true; c.aid = u.id; c.uadmin = !!u.admin; c.name = cleanName(u.username); presIdx.set(u.id, c); send(c, { t: 'authed', aid: u.id, admin: c.uadmin, pres: true }); break; } // kết nối thông báo: không đụng tới kết nối chơi game
           if (c.aid && aidIdx.get(c.aid) === c) aidIdx.delete(c.aid);
           const old = aidIdx.get(u.id); if (old && old !== c) { old.aid = ''; send(old, { t: 'forced', m: 'Tài khoản vừa đăng nhập ở nơi khác' }); }
           c.aid = u.id; c.uadmin = !!u.admin; c.name = cleanName(u.username); aidIdx.set(u.id, c);
@@ -375,7 +377,7 @@
           checkWin(r);
           break;
         }
-        case 'tinv': { if (!c.aid) { send(c, { t: 'err', m: 'Cần đăng nhập tài khoản để trao đổi' }); break; } const o = aidIdx.get(String(m.to || '')); if (!o || o === c) { send(c, { t: 'err', m: 'Người này không online' }); break; } if (tOf(c) || tOf(o)) { send(c, { t: 'err', m: 'Một trong hai người đang trong giao dịch khác' }); break; } const t = { id: 't' + (tidN++), a: c, b: o, st: 'wait', off: { a: cleanOffer(), b: cleanOffer() }, ok: { a: false, b: false } }; trades.set(t.id, t); send(o, { t: 'tinv', tid: t.id, from: c.aid, name: c.name }); send(c, { t: 'tmsg', m: 'Đã gửi lời mời trao đổi tới ' + o.name }); setTimeout(() => { if (t.st === 'wait' && trades.has(t.id)) tEnd(t, 'Lời mời hết hạn'); }, 60000); break; }
+        case 'tinv': { if (!c.aid) { send(c, { t: 'err', m: 'Cần đăng nhập tài khoản để trao đổi' }); break; } const o = onlineOf(m.to); if (!o || o === c) { send(c, { t: 'err', m: 'Người này không online' }); break; } if (tOf(c) || tOf(o)) { send(c, { t: 'err', m: 'Một trong hai người đang trong giao dịch khác' }); break; } const t = { id: 't' + (tidN++), a: c, b: o, st: 'wait', off: { a: cleanOffer(), b: cleanOffer() }, ok: { a: false, b: false } }; trades.set(t.id, t); send(o, { t: 'tinv', tid: t.id, from: c.aid, name: c.name }); send(c, { t: 'tmsg', m: 'Đã gửi lời mời trao đổi tới ' + o.name }); setTimeout(() => { if (t.st === 'wait' && trades.has(t.id)) tEnd(t, 'Lời mời hết hạn'); }, 60000); break; }
         case 'tres': { const t = trades.get(String(m.tid)); if (!t || t.b !== c || t.st !== 'wait') break; if (!m.ok) { tEnd(t, 'Đối phương đã từ chối'); break; } t.st = 'open'; send(t.a, { t: 'topen', tid: t.id, who: { aid: t.b.aid, name: t.b.name } }); send(t.b, { t: 'topen', tid: t.id, who: { aid: t.a.aid, name: t.a.name } }); break; }
         case 'toffer': { const t = trades.get(String(m.tid)); if (!t || t.st !== 'open' || (t.a !== c && t.b !== c)) break; t.off[t.a === c ? 'a' : 'b'] = cleanOffer(m.offer); t.ok = { a: false, b: false }; tPush(t); break; }
         case 'tok': { const t = trades.get(String(m.tid)); if (!t || t.st !== 'open' || (t.a !== c && t.b !== c)) break; t.ok[t.a === c ? 'a' : 'b'] = !!m.v; tPush(t); if (t.ok.a && t.ok.b) { const R = opt.liveTrade ? opt.liveTrade(t.a.aid, t.b.aid, t.off.a, t.off.b) : { ok: false, err: 'Máy chủ chưa hỗ trợ' }; if (!R.ok) { t.ok = { a: false, b: false }; tPush(t); [t.a, t.b].forEach(p => send(p, { t: 'tmsg', m: '❌ ' + R.err })); } else { trades.delete(t.id); send(t.a, { t: 'tdone', tid: t.id, rev: R.a.rev, gave: t.off.a, got: t.off.b }); send(t.b, { t: 'tdone', tid: t.id, rev: R.b.rev, gave: t.off.b, got: t.off.a }); } } break; }
@@ -386,16 +388,16 @@
         case 'fc': { if (!r || r.state !== 'playing' || !r.cfg.ctf) break; const f = r.carry && r.carry[c.id]; if (!f) break; const own = fl(r, c.team); if (own.c || !own.home) break; r.score[c.team] = (r.score[c.team] || 0) + 1; delete r.carry[c.id]; r.ctf[f] = { c: null, home: true }; bcast(r, { t: 'ctf', f, c: null, home: true, score: r.score }); checkWin(r); break; }
         case 'fr': { if (!r || !r.cfg.ctf) break; const s = fl(r, c.team); if (s.home || s.c) break; r.ctf[c.team] = { c: null, home: true }; bcast(r, { t: 'ctf', f: c.team, c: null, home: true }); break; }
         case 'weekly': send(c, Object.assign({ t: 'weekly' }, opt.weeklyTop ? opt.weeklyTop(c.aid) : { kills: [], lv: [], gems: [], left: 0 })); break;
-        case 'dm': if (c.aid && !(opt.isMuted && opt.isMuted(c.aid))) sendToAid(String(m.to || ''), { t: 'dm', from: c.aid, name: c.name, m: String(m.m || '').slice(0, 200) }); break;
-        case 'invite': if (c.aid && c.room) sendToAid(String(m.to || ''), { t: 'invite', from: c.aid, name: c.name, code: c.room.code }); break;
-        case 'fonline': { const list = (Array.isArray(m.aids) ? m.aids : []).slice(0, 100).map(String); send(c, { t: 'fon', on: list.filter(a => aidIdx.has(a)).map(a => { const x = aidIdx.get(a), rr = x.room; return { a, name: x.name, room: rr && rr.cfg.pub ? rr.code : '', st: rr ? rr.state : '' }; }) }); break; }
+        case 'dm': if (c.aid && !(opt.isMuted && opt.isMuted(c.aid))) { const o = onlineOf(m.to); if (o) send(o, { t: 'dm', from: c.aid, name: c.name, m: String(m.m || '').slice(0, 200) }); } break;
+        case 'invite': if (c.aid && c.room) { const o = onlineOf(m.to); if (o) send(o, { t: 'invite', from: c.aid, name: c.name, code: c.room.code }); } break;
+        case 'fonline': { const list = (Array.isArray(m.aids) ? m.aids : []).slice(0, 100).map(String); send(c, { t: 'fon', on: list.filter(a => aidIdx.has(a) || presIdx.has(a)).map(a => { const x = aidIdx.get(a) || presIdx.get(a), rr = x.room; return { a, name: x.name, room: rr && rr.cfg.pub ? rr.code : '', st: rr ? rr.state : '' }; }) }); break; }
         case 'watch': { const t = rooms.get(String(m.code || '').toUpperCase()); if (!t || t.state !== 'playing' || (!t.cfg.pub && !c.uadmin)) { send(c, { t: 'err', m: 'Không xem được phòng này (cần phòng công khai đang chơi)' }); break; } if (c.room) leaveRoom(c); setName(c, m.name); (t.watch = t.watch || new Map()).set(c.id, c); c.watching = t; sendStart(c, t); send(c, Object.assign({}, roomInfo(t))); if (t.cfg.ctf) send(c, { t: 'ctf', all: t.ctf || {} }); break; }
         case 'chat': if (r && !(c.aid && opt.isMuted && opt.isMuted(c.aid))) bcast(r, { t: 'chat', id: c.id, name: c.name, team: c.team, m: String(m.m || '').slice(0, 120) }); break;
       }
     }
 
     /* ---- cho server.js / quản trị viên ---- */
-    function kickAid(aid) { const c = aidIdx.get(String(aid)); if (!c) return false; send(c, { t: 'forced', m: 'Bạn đã bị đăng xuất khỏi máy chủ' }); leaveRoom(c); try { c.close && c.close(); } catch (e) { } return true; }
+    function kickAid(aid) { const pc = presIdx.get(String(aid)); if (pc) { send(pc, { t: 'forced', m: 'Bạn đã bị đăng xuất khỏi máy chủ' }); try { pc.close && pc.close(); } catch (e) { } } const c = aidIdx.get(String(aid)); if (!c) return !!pc; send(c, { t: 'forced', m: 'Bạn đã bị đăng xuất khỏi máy chủ' }); leaveRoom(c); try { c.close && c.close(); } catch (e) { } return true; }
     function sendToAid(aid, obj) { const c = aidIdx.get(String(aid)); if (!c) return false; send(c, obj); return true; }
     function broadcastAll(obj) { conns.forEach(c => send(c, obj)); }
     return { rooms, conns, addConn, handle, drop, closeAll, kickAid, sendToAid, broadcastAll };
